@@ -1,0 +1,2909 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API ИС обеспечения производственных мощностей ПАО «Абрау-Дюрсо»",
+    "description": "Контракты API (frontend ↔ backend) для процесса 3.2 «Продуктовые инновации» в рамках проекта создания ИС обеспечения производственных мощностей ПАО «Абрау-Дюрсо».\n\nОбласть покрытия — 6 подпроцессов:\n1. Инициация и регистрация идеи нового продукта\n2. Оценка идеи и принятие решения о разработке\n3. Формирование требований к продукту\n4. Разработка опытного образца и рецептуры\n5. Испытания и контроль качества образца\n6. Согласование изменений и подготовка продукта к выпуску\n\nАутентификация: Bearer JWT. Роль пользователя определяется claim `roles` в токене.\n\nРоли: `product_manager`, `chief_technologist`, `technologist`, `lab_assistant`, `quality_head`, `production_director`, `assortment_specialist`, `ppo_head`, `chief_mechanic`, `warehouse_manager`, `it_specialist`.\n\nФормат ошибок: единый `ErrorResponse`.\n\nПагинация: `page`, `limit`, `sort`, `filter`.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Проектная команда ПИ1у/24б",
+      "email": "team@abrau-project.local"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{host}/api/v1",
+      "variables": {
+        "host": {
+          "default": "abrau-project.local",
+          "description": "Хост API"
+        }
+      }
+    }
+  ],
+  "tags": [
+    { "name": "Ideas", "description": "Идеи нового продукта (product_idea)" },
+    { "name": "Assessments", "description": "Экспертные заключения по идеям (idea_assessment)" },
+    { "name": "Committee", "description": "Продуктовый комитет (committee_meeting, committee_decision)" },
+    { "name": "Projects", "description": "Проекты нового продукта (product_project)" },
+    { "name": "Requirements", "description": "Требования к продукту (product_requirement)" },
+    { "name": "Recipes", "description": "Рецептуры и компоненты (recipe, recipe_component)" },
+    { "name": "Prototypes", "description": "Опытные образцы, паспорта, замечания (prototype, prototype_remark)" },
+    { "name": "PackageLayouts", "description": "Макеты упаковки и маркировки (package_layout)" },
+    { "name": "Samples", "description": "Пробы (sample)" },
+    { "name": "Tests", "description": "Протоколы и результаты испытаний (test_report, test_result)" },
+    { "name": "ChangeRequests", "description": "Заявки на изменение продукта (change_request)" },
+    { "name": "Approvals", "description": "Согласования документов (approval)" },
+    { "name": "ReferenceData", "description": "Справочники (номенклатура, оборудование, нормативные документы, показатели)" },
+    { "name": "Notifications", "description": "Уведомления" },
+    { "name": "Reports", "description": "Отчёты и реестры" },
+    { "name": "Integrations", "description": "Интеграции с 1С:ERP, 1С:WMS, оборудованием" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/ideas": {
+      "get": {
+        "tags": ["Ideas"],
+        "summary": "Реестр идей нового продукта",
+        "description": "Возвращает постраничный список идей с фильтрацией по статусу, источнику, категории.",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Sort" },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/IdeaStatus" } },
+          { "name": "source", "in": "query", "schema": { "$ref": "#/components/schemas/IdeaSource" } },
+          { "name": "category", "in": "query", "schema": { "type": "string" } },
+          { "name": "q", "in": "query", "description": "Поиск по title/description", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список идей",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdeaPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Ideas"],
+        "summary": "Создать карточку идеи (поток 6)",
+        "description": "Создаёт карточку идеи. Источник — план ассортимента, отчёт по продажам, маркетинговое исследование, предложение сотрудника или данные о конкурентах.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdeaCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Идея создана",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdea" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ideas/{ideaId}": {
+      "parameters": [{ "$ref": "#/components/parameters/IdeaId" }],
+      "get": {
+        "tags": ["Ideas"],
+        "summary": "Получить карточку идеи (потоки 9, 17)",
+        "responses": {
+          "200": {
+            "description": "Карточка идеи",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdea" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Ideas"],
+        "summary": "Обновить карточку идеи",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdeaUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Идея обновлена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdea" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ideas/{ideaId}/register": {
+      "parameters": [{ "$ref": "#/components/parameters/IdeaId" }],
+      "post": {
+        "tags": ["Ideas"],
+        "summary": "Зарегистрировать идею (поток 7)",
+        "description": "Присваивает номер идеи, проверяет дубли, переводит статус в `registered` и отправляет уведомление инициатору.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["manager_id"],
+                "properties": {
+                  "manager_id": { "type": "integer", "description": "Идентификатор менеджера, ответственного за идею" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Идея зарегистрирована",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdea" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Дубль идеи",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ideas/{ideaId}/status": {
+      "parameters": [{ "$ref": "#/components/parameters/IdeaId" }],
+      "patch": {
+        "tags": ["Ideas"],
+        "summary": "Изменить статус идеи (поток 15)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": { "$ref": "#/components/schemas/IdeaStatus" },
+                  "reason": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Статус обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdea" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ideas/{ideaId}/assessments": {
+      "parameters": [{ "$ref": "#/components/parameters/IdeaId" }],
+      "get": {
+        "tags": ["Assessments"],
+        "summary": "Список экспертных заключений по идее",
+        "responses": {
+          "200": {
+            "description": "Список заключений",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/IdeaAssessment" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Assessments"],
+        "summary": "Создать экспертное заключение (поток 13)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessmentCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Заключение создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessment" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/assessments/{assessmentId}": {
+      "parameters": [{ "$ref": "#/components/parameters/AssessmentId" }],
+      "get": {
+        "tags": ["Assessments"],
+        "summary": "Получить экспертное заключение",
+        "responses": {
+          "200": {
+            "description": "Заключение",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessment" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Assessments"],
+        "summary": "Обновить экспертное заключение",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessmentUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Заключение обновлено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessment" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/assessments/{assessmentId}/approve": {
+      "parameters": [{ "$ref": "#/components/parameters/AssessmentId" }],
+      "post": {
+        "tags": ["Assessments"],
+        "summary": "Утвердить экспертное заключение",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["approved_by_id"],
+                "properties": {
+                  "approved_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Заключение утверждено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IdeaAssessment" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/committee-meetings": {
+      "get": {
+        "tags": ["Committee"],
+        "summary": "Список заседаний продуктового комитета",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["planned", "held", "cancelled"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список заседаний",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeetingPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Committee"],
+        "summary": "Создать заседание комитета (поток 14)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeetingCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Заседание создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeeting" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/committee-meetings/{meetingId}": {
+      "parameters": [{ "$ref": "#/components/parameters/MeetingId" }],
+      "get": {
+        "tags": ["Committee"],
+        "summary": "Получить заседание комитета (поток 16)",
+        "responses": {
+          "200": {
+            "description": "Заседание",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeeting" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Committee"],
+        "summary": "Обновить заседание комитета",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeetingUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Заседание обновлено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeMeeting" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/committee-meetings/{meetingId}/decisions": {
+      "parameters": [{ "$ref": "#/components/parameters/MeetingId" }],
+      "get": {
+        "tags": ["Committee"],
+        "summary": "Решения заседания",
+        "responses": {
+          "200": {
+            "description": "Список решений",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/CommitteeDecision" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Committee"],
+        "summary": "Зафиксировать решение по идее (поток 14)",
+        "description": "Фиксирует решение комитета по идее и обновляет статус идеи (`approved`, `rejected`, `postponed`).",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeDecisionCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Решение создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CommitteeDecision" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects": {
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Список проектов нового продукта",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/ProjectStatus" } },
+          { "name": "manager_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "idea_id", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список проектов",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProjectPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Создать проект нового продукта (поток 22)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProjectCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Проект создан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "tags": ["Projects"],
+        "summary": "Получить проект (поток 23)",
+        "responses": {
+          "200": {
+            "description": "Проект",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Projects"],
+        "summary": "Обновить проект",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProjectUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Проект обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/approve-assignment": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Утвердить задание на разработку (поток 22)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["approved_by_id"],
+                "properties": {
+                  "approved_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Задание утверждено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Задание уже утверждено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/approve-release": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Утвердить решение о подготовке к выпуску (поток 44)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["approved_by_id"],
+                "properties": {
+                  "approved_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Решение утверждено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Решение уже утверждено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/handover": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "post": {
+        "tags": ["Projects"],
+        "summary": "Передать комплект документов в производство (поток 45)",
+        "description": "Передаёт комплект документов в производство и в ассортиментную матрицу. Обновляет статус проекта на `handed_over` и активирует номенклатуру.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["handed_over_by_id"],
+                "properties": {
+                  "handed_over_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Комплект передан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductProject" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Комплект уже передан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/requirements": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "tags": ["Requirements"],
+        "summary": "Требования к продукту (поток 24)",
+        "parameters": [
+          { "name": "req_type", "in": "query", "schema": { "$ref": "#/components/schemas/RequirementType" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["draft", "under_review", "approved", "rejected"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список требований",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ProductRequirement" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Requirements"],
+        "summary": "Создать требование (потоки 20, 21)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductRequirementCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Требование создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductRequirement" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/requirements/{requirementId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RequirementId" }],
+      "get": {
+        "tags": ["Requirements"],
+        "summary": "Получить требование",
+        "responses": {
+          "200": {
+            "description": "Требование",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductRequirement" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Requirements"],
+        "summary": "Обновить требование",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductRequirementUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Требование обновлено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductRequirement" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "delete": {
+        "tags": ["Requirements"],
+        "summary": "Удалить требование",
+        "responses": {
+          "204": { "description": "Требование удалено" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Требование утверждено и не может быть удалено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/requirements/{requirementId}/approvals": {
+      "parameters": [{ "$ref": "#/components/parameters/RequirementId" }],
+      "get": {
+        "tags": ["Approvals"],
+        "summary": "Согласования требования",
+        "responses": {
+          "200": {
+            "description": "Список согласований",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Approval" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Approvals"],
+        "summary": "Создать согласование требования (поток 20)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Согласование создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Approval" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/recipes": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "tags": ["Recipes"],
+        "summary": "Рецептуры проекта",
+        "responses": {
+          "200": {
+            "description": "Список рецептур",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Recipe" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Recipes"],
+        "summary": "Создать рецептуру опытного образца (поток 27)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Рецептура создана",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Recipe" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/recipes/{recipeId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RecipeId" }],
+      "get": {
+        "tags": ["Recipes"],
+        "summary": "Получить рецептуру (потоки 18, 32, 39)",
+        "responses": {
+          "200": {
+            "description": "Рецептура",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Recipe" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Recipes"],
+        "summary": "Обновить рецептуру",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Рецептура обновлена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Recipe" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Рецептура утверждена и не может быть изменена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/recipes/{recipeId}/components": {
+      "parameters": [{ "$ref": "#/components/parameters/RecipeId" }],
+      "get": {
+        "tags": ["Recipes"],
+        "summary": "Компоненты рецептуры",
+        "responses": {
+          "200": {
+            "description": "Список компонентов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/RecipeComponent" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Recipes"],
+        "summary": "Добавить компонент рецептуры (поток 27)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeComponentCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Компонент добавлен",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeComponent" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/recipes/{recipeId}/components/{componentId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/RecipeId" },
+        { "name": "componentId", "in": "path", "required": true, "schema": { "type": "integer" } }
+      ],
+      "put": {
+        "tags": ["Recipes"],
+        "summary": "Обновить компонент рецептуры",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeComponentCreate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Компонент обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecipeComponent" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "delete": {
+        "tags": ["Recipes"],
+        "summary": "Удалить компонент рецептуры",
+        "responses": {
+          "204": { "description": "Компонент удалён" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/recipes/{recipeId}/approve": {
+      "parameters": [{ "$ref": "#/components/parameters/RecipeId" }],
+      "post": {
+        "tags": ["Recipes"],
+        "summary": "Утвердить рецептуру",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["approved_by_id"],
+                "properties": {
+                  "approved_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Рецептура утверждена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Recipe" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Рецептура уже утверждена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/prototypes": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "tags": ["Prototypes"],
+        "summary": "Опытные образцы проекта",
+        "responses": {
+          "200": {
+            "description": "Список образцов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Prototype" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Prototypes"],
+        "summary": "Создать опытный образец (поток 28)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Образец создан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Prototype" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/prototypes/{prototypeId}": {
+      "parameters": [{ "$ref": "#/components/parameters/PrototypeId" }],
+      "get": {
+        "tags": ["Prototypes"],
+        "summary": "Получить образец (поток 31)",
+        "responses": {
+          "200": {
+            "description": "Образец",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Prototype" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Prototypes"],
+        "summary": "Обновить образец",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Образец обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Prototype" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/prototypes/{prototypeId}/passport": {
+      "parameters": [{ "$ref": "#/components/parameters/PrototypeId" }],
+      "get": {
+        "tags": ["Prototypes"],
+        "summary": "Паспорт опытного образца (поток 30)",
+        "description": "Возвращает экранную форму паспорта: версия, дата, состав (рецептура и компоненты).",
+        "responses": {
+          "200": {
+            "description": "Паспорт образца",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypePassport" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/prototypes/{prototypeId}/samples": {
+      "parameters": [{ "$ref": "#/components/parameters/PrototypeId" }],
+      "get": {
+        "tags": ["Samples"],
+        "summary": "Пробы образца",
+        "responses": {
+          "200": {
+            "description": "Список проб",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Sample" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Samples"],
+        "summary": "Создать пробу (поток 31)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SampleCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Проба создана",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Sample" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/prototypes/{prototypeId}/remarks": {
+      "parameters": [{ "$ref": "#/components/parameters/PrototypeId" }],
+      "get": {
+        "tags": ["Prototypes"],
+        "summary": "Замечания к образцу (поток 37)",
+        "responses": {
+          "200": {
+            "description": "Список замечаний",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PrototypeRemark" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Prototypes"],
+        "summary": "Зафиксировать замечание (поток 37)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeRemarkCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Замечание создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeRemark" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/prototypes/{prototypeId}/conclusion": {
+      "parameters": [{ "$ref": "#/components/parameters/PrototypeId" }],
+      "get": {
+        "tags": ["Prototypes"],
+        "summary": "Заключение по испытаниям (потоки 36, 38)",
+        "responses": {
+          "200": {
+            "description": "Заключение",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeConclusion" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Prototypes"],
+        "summary": "Сформировать заключение по испытаниям (поток 36)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeConclusionCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Заключение создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PrototypeConclusion" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/product-projects/{projectId}/package-layouts": {
+      "parameters": [{ "$ref": "#/components/parameters/ProjectId" }],
+      "get": {
+        "tags": ["PackageLayouts"],
+        "summary": "Макеты упаковки и маркировки проекта",
+        "responses": {
+          "200": {
+            "description": "Список макетов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PackageLayout" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["PackageLayouts"],
+        "summary": "Создать макет упаковки (поток 29)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayoutCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Макет создан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayout" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/package-layouts/{layoutId}": {
+      "parameters": [{ "$ref": "#/components/parameters/LayoutId" }],
+      "get": {
+        "tags": ["PackageLayouts"],
+        "summary": "Получить макет",
+        "responses": {
+          "200": {
+            "description": "Макет",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayout" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["PackageLayouts"],
+        "summary": "Обновить макет",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayoutUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Макет обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayout" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/package-layouts/{layoutId}/approve": {
+      "parameters": [{ "$ref": "#/components/parameters/LayoutId" }],
+      "post": {
+        "tags": ["PackageLayouts"],
+        "summary": "Утвердить макет",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["approved_by_id"],
+                "properties": {
+                  "approved_by_id": { "type": "integer" },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Макет утверждён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PackageLayout" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/samples/{sampleId}/test-reports": {
+      "parameters": [{ "$ref": "#/components/parameters/SampleId" }],
+      "get": {
+        "tags": ["Tests"],
+        "summary": "Протоколы испытаний пробы",
+        "responses": {
+          "200": {
+            "description": "Список протоколов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/TestReport" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Tests"],
+        "summary": "Оформить протокол испытаний (потоки 34, 35)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestReportCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Протокол создан",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestReport" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/test-reports/{reportId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ReportId" }],
+      "get": {
+        "tags": ["Tests"],
+        "summary": "Получить протокол испытаний",
+        "responses": {
+          "200": {
+            "description": "Протокол",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestReport" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["Tests"],
+        "summary": "Обновить протокол испытаний",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestReportUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Протокол обновлён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestReport" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/test-reports/{reportId}/results": {
+      "parameters": [{ "$ref": "#/components/parameters/ReportId" }],
+      "get": {
+        "tags": ["Tests"],
+        "summary": "Результаты испытаний",
+        "responses": {
+          "200": {
+            "description": "Список результатов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/TestResult" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Tests"],
+        "summary": "Добавить результат испытания (потоки 34, 35)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestResultCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Результат добавлен",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/change-requests": {
+      "get": {
+        "tags": ["ChangeRequests"],
+        "summary": "Список заявок на изменение",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "project_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["draft", "submitted", "approved", "rejected", "implemented"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список заявок",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequestPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["ChangeRequests"],
+        "summary": "Создать заявку на изменение (поток 40)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequestCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Заявка создана",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequest" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/change-requests/{requestId}": {
+      "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+      "get": {
+        "tags": ["ChangeRequests"],
+        "summary": "Получить заявку",
+        "responses": {
+          "200": {
+            "description": "Заявка",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequest" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "put": {
+        "tags": ["ChangeRequests"],
+        "summary": "Обновить заявку",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequestUpdate" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Заявка обновлена",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ChangeRequest" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/change-requests/{requestId}/approvals": {
+      "parameters": [{ "$ref": "#/components/parameters/RequestId" }],
+      "get": {
+        "tags": ["Approvals"],
+        "summary": "Согласования заявки",
+        "responses": {
+          "200": {
+            "description": "Список согласований",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Approval" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Approvals"],
+        "summary": "Создать согласование заявки (поток 41)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Согласование создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Approval" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/approvals": {
+      "get": {
+        "tags": ["Approvals"],
+        "summary": "Список согласований",
+        "parameters": [
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" },
+          { "name": "object_type", "in": "query", "schema": { "$ref": "#/components/schemas/ApprovalObjectType" } },
+          { "name": "object_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "decision", "in": "query", "schema": { "type": "string", "enum": ["approved", "rejected", "pending"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список согласований",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Approvals"],
+        "summary": "Создать согласование",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ApprovalCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Согласование создано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Approval" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/approvals/{approvalId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ApprovalId" }],
+      "get": {
+        "tags": ["Approvals"],
+        "summary": "Получить согласование",
+        "responses": {
+          "200": {
+            "description": "Согласование",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Approval" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "patch": {
+        "tags": ["Approvals"],
+        "summary": "Принять решение по согласованию",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["decision"],
+                "properties": {
+                  "decision": { "type": "string", "enum": ["approved", "rejected"] },
+                  "comment": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Решение принято",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Approval" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": {
+            "description": "Решение уже принято",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/employees": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Справочник сотрудников",
+        "parameters": [
+          { "name": "department_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "role", "in": "query", "schema": { "$ref": "#/components/schemas/UserRole" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список сотрудников",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EmployeeRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/items": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Номенклатура (поток 25)",
+        "parameters": [
+          { "name": "item_type", "in": "query", "schema": { "type": "string", "enum": ["raw_material", "ingredient", "packaging", "finished_product"] } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список номенклатуры",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ItemRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/batches": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Партии сырья и материалов (поток 25)",
+        "parameters": [
+          { "name": "item_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список партий",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/BatchRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/equipment": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Оборудование (потоки 11, 43)",
+        "parameters": [
+          { "name": "equipment_type", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список оборудования",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/EquipmentRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/pm-schedule": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "График ППР (потоки 11, 43)",
+        "parameters": [
+          { "name": "equipment_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Позиции графика ППР",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/PmScheduleItemRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/normative-docs": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Нормативные документы (потоки 18, 19, 33)",
+        "parameters": [
+          { "name": "doc_type", "in": "query", "schema": { "type": "string", "enum": ["regulation", "law", "technical_regulation", "gost", "test_method"] } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список документов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/NormativeDocRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/indicators": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Показатели испытаний (поток 33)",
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список показателей",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/IndicatorRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/indicator-norms": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Нормативы показателей (поток 33)",
+        "parameters": [
+          { "name": "indicator_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "item_id", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список нормативов",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/IndicatorNormRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/categories": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Категории продуктов",
+        "responses": {
+          "200": {
+            "description": "Список категорий",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/CategoryRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/ref/work-admissions": {
+      "get": {
+        "tags": ["ReferenceData"],
+        "summary": "Допуски к работе (поток 43)",
+        "parameters": [
+          { "name": "work_type", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список допусков",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/WorkAdmissionRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "summary": "Уведомления пользователя",
+        "parameters": [
+          { "name": "unread_only", "in": "query", "schema": { "type": "boolean", "default": false } },
+          { "$ref": "#/components/parameters/Page" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список уведомлений",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotificationPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "tags": ["Notifications"],
+        "summary": "Отправить уведомление (поток 8)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotificationCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Уведомление отправлено",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Notification" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/notifications/{notificationId}/read": {
+      "parameters": [
+        { "name": "notificationId", "in": "path", "required": true, "schema": { "type": "integer" } }
+      ],
+      "patch": {
+        "tags": ["Notifications"],
+        "summary": "Отметить уведомление как прочитанное",
+        "responses": {
+          "200": {
+            "description": "Уведомление прочитано",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Notification" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/reports/ideas-registry": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Реестр идей (поток 7)",
+        "parameters": [
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/IdeaStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Реестр идей",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductIdeaPage" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/reports/projects-status": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Статусы проектов нового продукта",
+        "parameters": [
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Отчёт по статусам проектов",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProjectsStatusReport" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/integrations/1c-erp/ideas-sources": {
+      "get": {
+        "tags": ["Integrations"],
+        "summary": "Источники идей из 1С:ERP (потоки 1, 2, 12, 18)",
+        "description": "Возвращает данные из 1С:ERP: план развития ассортимента, отчёт по продажам, ABC/XYZ-анализ, калькуляцию затрат, действующие рецептуры.",
+        "parameters": [
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["assortment_plan", "sales_report", "abc_xyz", "cost_calculation", "active_recipes"]
+            }
+          },
+          { "name": "period", "in": "query", "schema": { "type": "string", "example": "2026" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Данные источника",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "additionalProperties": true }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "502": {
+            "description": "Ошибка интеграции с 1С:ERP",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/integrations/1c-wms/batches": {
+      "get": {
+        "tags": ["Integrations"],
+        "summary": "Остатки и партии из 1С:WMS (поток 25)",
+        "parameters": [
+          { "name": "item_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "warehouse_id", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Данные о партиях",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/BatchRef" } }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "502": {
+            "description": "Ошибка интеграции с 1С:WMS",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "Page": { "name": "page", "in": "query", "description": "Номер страницы (с 1)", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+      "Limit": { "name": "limit", "in": "query", "description": "Размер страницы", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 20 } },
+      "Sort": { "name": "sort", "in": "query", "description": "Поле сортировки, префикс `-` для убывания", "schema": { "type": "string", "example": "-received_on" } },
+      "IdeaId": { "name": "ideaId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "AssessmentId": { "name": "assessmentId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "MeetingId": { "name": "meetingId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "ProjectId": { "name": "projectId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "RequirementId": { "name": "requirementId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "RecipeId": { "name": "recipeId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "PrototypeId": { "name": "prototypeId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "LayoutId": { "name": "layoutId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "SampleId": { "name": "sampleId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "ReportId": { "name": "reportId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "RequestId": { "name": "requestId", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "ApprovalId": { "name": "approvalId", "in": "path", "required": true, "schema": { "type": "integer" } }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Неверный запрос",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Unauthorized": {
+        "description": "Не аутентифицирован",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "Forbidden": {
+        "description": "Нет прав",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "NotFound": {
+        "description": "Объект не найден",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      },
+      "ValidationError": {
+        "description": "Ошибка валидации",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" } } }
+      },
+      "InternalError": {
+        "description": "Внутренняя ошибка",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+      }
+    },
+    "schemas": {
+      "UserRole": {
+        "type": "string",
+        "enum": ["product_manager", "chief_technologist", "technologist", "lab_assistant", "quality_head", "production_director", "assortment_specialist", "ppo_head", "chief_mechanic", "warehouse_manager", "it_specialist"]
+      },
+      "IdeaSource": {
+        "type": "string",
+        "enum": ["assortment_plan", "sales_analysis", "marketing_research", "employee_proposal", "competitors"]
+      },
+      "IdeaStatus": {
+        "type": "string",
+        "enum": ["draft", "registered", "under_review", "approved", "rejected", "postponed", "in_development", "completed", "cancelled"]
+      },
+      "ProjectStatus": {
+        "type": "string",
+        "enum": ["draft", "requirements_forming", "requirements_approved", "in_development", "testing", "approved_for_release", "handed_over", "cancelled"]
+      },
+      "RequirementType": {
+        "type": "string",
+        "enum": ["characteristic", "cost", "deadline", "packaging", "labeling", "legislative"]
+      },
+      "RecipeStatus": {
+        "type": "string",
+        "enum": ["draft", "under_review", "approved", "active", "archived"]
+      },
+      "PrototypeStatus": {
+        "type": "string",
+        "enum": ["created", "under_testing", "approved", "needs_revision", "rejected"]
+      },
+      "LayoutStatus": {
+        "type": "string",
+        "enum": ["draft", "under_review", "approved", "active", "archived"]
+      },
+      "TestReportType": {
+        "type": "string",
+        "enum": ["laboratory", "organoleptic", "analogous"]
+      },
+      "TestReportStatus": {
+        "type": "string",
+        "enum": ["draft", "completed", "approved"]
+      },
+      "RemarkType": {
+        "type": "string",
+        "enum": ["quality", "packaging", "labeling", "other"]
+      },
+      "RemarkStatus": {
+        "type": "string",
+        "enum": ["open", "in_progress", "resolved", "rejected"]
+      },
+      "ChangeRequestStatus": {
+        "type": "string",
+        "enum": ["draft", "submitted", "approved", "rejected", "implemented"]
+      },
+      "ApprovalObjectType": {
+        "type": "string",
+        "enum": ["requirement", "product_project", "recipe", "package_layout", "change_request"]
+      },
+      "ApprovalDecision": {
+        "type": "string",
+        "enum": ["approved", "rejected", "pending"]
+      },
+      "CommitteeDecisionType": {
+        "type": "string",
+        "enum": ["approve", "reject", "postpone"]
+      },
+      "MeetingStatus": {
+        "type": "string",
+        "enum": ["planned", "held", "cancelled"]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "example": "NOT_FOUND" },
+          "message": { "type": "string", "example": "Объект не найден" },
+          "details": { "type": "string", "nullable": true },
+          "trace_id": { "type": "string", "nullable": true }
+        }
+      },
+      "ValidationErrorResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ErrorResponse" },
+          {
+            "type": "object",
+            "properties": {
+              "field_errors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": { "type": "string" },
+                    "message": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer" },
+          "limit": { "type": "integer" },
+          "total": { "type": "integer" },
+          "pages": { "type": "integer" }
+        }
+      },
+      "ProductIdea": {
+        "type": "object",
+        "required": ["idea_id", "idea_no", "received_on", "source", "title", "description", "category", "status"],
+        "properties": {
+          "idea_id": { "type": "integer" },
+          "idea_no": { "type": "string", "example": "IDEA-2026-0001" },
+          "received_on": { "type": "string", "format": "date" },
+          "source": { "$ref": "#/components/schemas/IdeaSource" },
+          "source_doc_ref": { "type": "string", "nullable": true },
+          "initiator_id": { "type": "integer", "nullable": true },
+          "initiator_department_id": { "type": "integer", "nullable": true },
+          "title": { "type": "string", "maxLength": 200 },
+          "description": { "type": "string", "maxLength": 5000 },
+          "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
+          "expected_result": { "type": "string", "maxLength": 1000, "nullable": true },
+          "category": { "type": "string" },
+          "manager_id": { "type": "integer", "nullable": true },
+          "status": { "$ref": "#/components/schemas/IdeaStatus" },
+          "notified_on": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductIdeaCreate": {
+        "type": "object",
+        "required": ["received_on", "source", "title", "description", "category"],
+        "properties": {
+          "received_on": { "type": "string", "format": "date" },
+          "source": { "$ref": "#/components/schemas/IdeaSource" },
+          "source_doc_ref": { "type": "string", "nullable": true },
+          "initiator_id": { "type": "integer", "nullable": true },
+          "initiator_department_id": { "type": "integer", "nullable": true },
+          "title": { "type": "string", "maxLength": 200 },
+          "description": { "type": "string", "maxLength": 5000 },
+          "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
+          "expected_result": { "type": "string", "maxLength": 1000, "nullable": true },
+          "category": { "type": "string" }
+        }
+      },
+      "ProductIdeaUpdate": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "maxLength": 200 },
+          "description": { "type": "string", "maxLength": 5000 },
+          "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
+          "expected_result": { "type": "string", "maxLength": 1000, "nullable": true },
+          "category": { "type": "string" },
+          "manager_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "ProductIdeaPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProductIdea" } }
+            }
+          }
+        ]
+      },
+      "IdeaAssessment": {
+        "type": "object",
+        "required": ["assessment_id", "idea_id", "author_id"],
+        "properties": {
+          "assessment_id": { "type": "integer" },
+          "idea_id": { "type": "integer" },
+          "demand_note": { "type": "string" },
+          "assortment_note": { "type": "string" },
+          "production_note": { "type": "string" },
+          "unit_cost": { "type": "number", "format": "decimal" },
+          "duration_months": { "type": "integer" },
+          "conclusion": { "type": "string" },
+          "author_id": { "type": "integer" },
+          "approved_by_id": { "type": "integer", "nullable": true },
+          "approved_on": { "type": "string", "format": "date", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "IdeaAssessmentCreate": {
+        "type": "object",
+        "required": ["author_id"],
+        "properties": {
+          "demand_note": { "type": "string" },
+          "assortment_note": { "type": "string" },
+          "production_note": { "type": "string" },
+          "unit_cost": { "type": "number", "format": "decimal" },
+          "duration_months": { "type": "integer" },
+          "conclusion": { "type": "string" },
+          "author_id": { "type": "integer" }
+        }
+      },
+      "IdeaAssessmentUpdate": {
+        "type": "object",
+        "properties": {
+          "demand_note": { "type": "string" },
+          "assortment_note": { "type": "string" },
+          "production_note": { "type": "string" },
+          "unit_cost": { "type": "number", "format": "decimal" },
+          "duration_months": { "type": "integer" },
+          "conclusion": { "type": "string" }
+        }
+      },
+      "CommitteeMeeting": {
+        "type": "object",
+        "required": ["meeting_id", "protocol_no", "meeting_date", "chair_id", "secretary_id", "status"],
+        "properties": {
+          "meeting_id": { "type": "integer" },
+          "protocol_no": { "type": "string" },
+          "meeting_date": { "type": "string", "format": "date" },
+          "chair_id": { "type": "integer" },
+          "secretary_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/MeetingStatus" },
+          "decisions": { "type": "array", "items": { "$ref": "#/components/schemas/CommitteeDecision" } }
+        }
+      },
+      "CommitteeMeetingCreate": {
+        "type": "object",
+        "required": ["protocol_no", "meeting_date", "chair_id", "secretary_id"],
+        "properties": {
+          "protocol_no": { "type": "string" },
+          "meeting_date": { "type": "string", "format": "date" },
+          "chair_id": { "type": "integer" },
+          "secretary_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/MeetingStatus" }
+        }
+      },
+      "CommitteeMeetingUpdate": {
+        "type": "object",
+        "properties": {
+          "protocol_no": { "type": "string" },
+          "meeting_date": { "type": "string", "format": "date" },
+          "chair_id": { "type": "integer" },
+          "secretary_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/MeetingStatus" }
+        }
+      },
+      "CommitteeDecision": {
+        "type": "object",
+        "required": ["decision_id", "meeting_id", "idea_id", "decision"],
+        "properties": {
+          "decision_id": { "type": "integer" },
+          "meeting_id": { "type": "integer" },
+          "idea_id": { "type": "integer" },
+          "decision": { "$ref": "#/components/schemas/CommitteeDecisionType" },
+          "rationale": { "type": "string" }
+        }
+      },
+      "CommitteeDecisionCreate": {
+        "type": "object",
+        "required": ["idea_id", "decision"],
+        "properties": {
+          "idea_id": { "type": "integer" },
+          "decision": { "$ref": "#/components/schemas/CommitteeDecisionType" },
+          "rationale": { "type": "string" }
+        }
+      },
+      "CommitteeMeetingPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/CommitteeMeeting" } }
+            }
+          }
+        ]
+      },
+      "ProductProject": {
+        "type": "object",
+        "required": ["project_id", "project_no", "idea_id", "manager_id", "status"],
+        "properties": {
+          "project_id": { "type": "integer" },
+          "project_no": { "type": "string" },
+          "idea_id": { "type": "integer" },
+          "decision_id": { "type": "integer" },
+          "manager_id": { "type": "integer" },
+          "cost_limit": { "type": "number", "format": "decimal" },
+          "deadline": { "type": "string", "format": "date" },
+          "assignment_approved_by_id": { "type": "integer", "nullable": true },
+          "assignment_approved_on": { "type": "string", "format": "date", "nullable": true },
+          "release_approved_on": { "type": "string", "format": "date", "nullable": true },
+          "handed_over_on": { "type": "string", "format": "date", "nullable": true },
+          "item_id": { "type": "integer", "nullable": true },
+          "status": { "$ref": "#/components/schemas/ProjectStatus" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductProjectCreate": {
+        "type": "object",
+        "required": ["idea_id", "decision_id", "manager_id"],
+        "properties": {
+          "idea_id": { "type": "integer" },
+          "decision_id": { "type": "integer" },
+          "manager_id": { "type": "integer" },
+          "cost_limit": { "type": "number", "format": "decimal" },
+          "deadline": { "type": "string", "format": "date" }
+        }
+      },
+      "ProductProjectUpdate": {
+        "type": "object",
+        "properties": {
+          "manager_id": { "type": "integer" },
+          "cost_limit": { "type": "number", "format": "decimal" },
+          "deadline": { "type": "string", "format": "date" },
+          "status": { "$ref": "#/components/schemas/ProjectStatus" },
+          "item_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "ProductProjectPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/ProductProject" } }
+            }
+          }
+        ]
+      },
+      "ProductRequirement": {
+        "type": "object",
+        "required": ["requirement_id", "project_id", "req_type", "req_text"],
+        "properties": {
+          "requirement_id": { "type": "integer" },
+          "project_id": { "type": "integer" },
+          "req_type": { "$ref": "#/components/schemas/RequirementType" },
+          "req_text": { "type": "string" },
+          "basis_doc_id": { "type": "integer", "nullable": true },
+          "status": { "type": "string", "enum": ["draft", "under_review", "approved", "rejected"] },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductRequirementCreate": {
+        "type": "object",
+        "required": ["req_type", "req_text"],
+        "properties": {
+          "req_type": { "$ref": "#/components/schemas/RequirementType" },
+          "req_text": { "type": "string" },
+          "basis_doc_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "ProductRequirementUpdate": {
+        "type": "object",
+        "properties": {
+          "req_text": { "type": "string" },
+          "basis_doc_id": { "type": "integer", "nullable": true },
+          "status": { "type": "string", "enum": ["draft", "under_review", "approved", "rejected"] }
+        }
+      },
+      "Recipe": {
+        "type": "object",
+        "required": ["recipe_id", "recipe_no", "version", "project_id", "status"],
+        "properties": {
+          "recipe_id": { "type": "integer" },
+          "recipe_no": { "type": "string" },
+          "version": { "type": "integer" },
+          "project_id": { "type": "integer" },
+          "item_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/RecipeStatus" },
+          "developed_by_id": { "type": "integer" },
+          "approved_by_id": { "type": "integer", "nullable": true },
+          "approved_on": { "type": "string", "format": "date", "nullable": true },
+          "components": { "type": "array", "items": { "$ref": "#/components/schemas/RecipeComponent" } }
+        }
+      },
+      "RecipeCreate": {
+        "type": "object",
+        "required": ["developed_by_id"],
+        "properties": {
+          "item_id": { "type": "integer" },
+          "developed_by_id": { "type": "integer" }
+        }
+      },
+      "RecipeUpdate": {
+        "type": "object",
+        "properties": {
+          "item_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/RecipeStatus" }
+        }
+      },
+      "RecipeComponent": {
+        "type": "object",
+        "required": ["component_id", "recipe_id", "item_id", "quantity", "share_pct"],
+        "properties": {
+          "component_id": { "type": "integer" },
+          "recipe_id": { "type": "integer" },
+          "item_id": { "type": "integer" },
+          "quantity": { "type": "number", "format": "decimal" },
+          "share_pct": { "type": "number", "format": "decimal" }
+        }
+      },
+      "RecipeComponentCreate": {
+        "type": "object",
+        "required": ["item_id", "quantity", "share_pct"],
+        "properties": {
+          "item_id": { "type": "integer" },
+          "quantity": { "type": "number", "format": "decimal" },
+          "share_pct": { "type": "number", "format": "decimal" }
+        }
+      },
+      "Prototype": {
+        "type": "object",
+        "required": ["prototype_id", "project_id", "recipe_id", "version_no", "made_on", "status"],
+        "properties": {
+          "prototype_id": { "type": "integer" },
+          "project_id": { "type": "integer" },
+          "recipe_id": { "type": "integer" },
+          "version_no": { "type": "integer" },
+          "made_on": { "type": "string", "format": "date" },
+          "made_by_id": { "type": "integer" },
+          "equipment_id": { "type": "integer" },
+          "description": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/PrototypeStatus" }
+        }
+      },
+      "PrototypeCreate": {
+        "type": "object",
+        "required": ["recipe_id", "made_on", "made_by_id"],
+        "properties": {
+          "recipe_id": { "type": "integer" },
+          "made_on": { "type": "string", "format": "date" },
+          "made_by_id": { "type": "integer" },
+          "equipment_id": { "type": "integer" },
+          "description": { "type": "string" }
+        }
+      },
+      "PrototypeUpdate": {
+        "type": "object",
+        "properties": {
+          "equipment_id": { "type": "integer" },
+          "description": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/PrototypeStatus" }
+        }
+      },
+      "PrototypePassport": {
+        "type": "object",
+        "required": ["prototype_id", "version_no", "made_on", "recipe"],
+        "properties": {
+          "prototype_id": { "type": "integer" },
+          "version_no": { "type": "integer" },
+          "made_on": { "type": "string", "format": "date" },
+          "description": { "type": "string" },
+          "recipe": { "$ref": "#/components/schemas/Recipe" }
+        }
+      },
+      "PrototypeRemark": {
+        "type": "object",
+        "required": ["remark_id", "prototype_id", "remark_type", "remark_text", "author_id", "status"],
+        "properties": {
+          "remark_id": { "type": "integer" },
+          "prototype_id": { "type": "integer" },
+          "remark_type": { "$ref": "#/components/schemas/RemarkType" },
+          "remark_text": { "type": "string" },
+          "author_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/RemarkStatus" }
+        }
+      },
+      "PrototypeRemarkCreate": {
+        "type": "object",
+        "required": ["remark_type", "remark_text", "author_id"],
+        "properties": {
+          "remark_type": { "$ref": "#/components/schemas/RemarkType" },
+          "remark_text": { "type": "string" },
+          "author_id": { "type": "integer" }
+        }
+      },
+      "PrototypeConclusion": {
+        "type": "object",
+        "required": ["conclusion_id", "prototype_id", "conclusion", "issued_on", "approved_by_id"],
+        "properties": {
+          "conclusion_id": { "type": "integer" },
+          "prototype_id": { "type": "integer" },
+          "conclusion": { "type": "string" },
+          "issued_on": { "type": "string", "format": "date" },
+          "approved_by_id": { "type": "integer" },
+          "note": { "type": "string", "nullable": true }
+        }
+      },
+      "PrototypeConclusionCreate": {
+        "type": "object",
+        "required": ["conclusion", "issued_on", "approved_by_id"],
+        "properties": {
+          "conclusion": { "type": "string" },
+          "issued_on": { "type": "string", "format": "date" },
+          "approved_by_id": { "type": "integer" },
+          "note": { "type": "string", "nullable": true }
+        }
+      },
+      "PackageLayout": {
+        "type": "object",
+        "required": ["layout_id", "project_id", "version", "designer_id", "status"],
+        "properties": {
+          "layout_id": { "type": "integer" },
+          "project_id": { "type": "integer" },
+          "version": { "type": "integer" },
+          "label_text": { "type": "string" },
+          "file_ref": { "type": "string" },
+          "designer_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/LayoutStatus" }
+        }
+      },
+      "PackageLayoutCreate": {
+        "type": "object",
+        "required": ["designer_id"],
+        "properties": {
+          "label_text": { "type": "string" },
+          "file_ref": { "type": "string" },
+          "designer_id": { "type": "integer" }
+        }
+      },
+      "PackageLayoutUpdate": {
+        "type": "object",
+        "properties": {
+          "label_text": { "type": "string" },
+          "file_ref": { "type": "string" },
+          "designer_id": { "type": "integer" },
+          "status": { "$ref": "#/components/schemas/LayoutStatus" }
+        }
+      },
+      "Sample": {
+        "type": "object",
+        "required": ["sample_id", "sample_no", "prototype_id", "sampled_at", "sampled_by_id"],
+        "properties": {
+          "sample_id": { "type": "integer" },
+          "sample_no": { "type": "string" },
+          "prototype_id": { "type": "integer" },
+          "sampled_at": { "type": "string", "format": "date-time" },
+          "sampled_by_id": { "type": "integer" },
+          "amount": { "type": "number", "format": "decimal" }
+        }
+      },
+      "SampleCreate": {
+        "type": "object",
+        "required": ["sampled_at", "sampled_by_id"],
+        "properties": {
+          "sampled_at": { "type": "string", "format": "date-time" },
+          "sampled_by_id": { "type": "integer" },
+          "amount": { "type": "number", "format": "decimal" }
+        }
+      },
+      "TestReport": {
+        "type": "object",
+        "required": ["report_id", "report_no", "sample_id", "report_type", "tested_on", "status"],
+        "properties": {
+          "report_id": { "type": "integer" },
+          "report_no": { "type": "string" },
+          "sample_id": { "type": "integer" },
+          "report_type": { "$ref": "#/components/schemas/TestReportType" },
+          "tested_on": { "type": "string", "format": "date" },
+          "tester_id": { "type": "integer" },
+          "checked_by_id": { "type": "integer" },
+          "conclusion": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/TestReportStatus" },
+          "results": { "type": "array", "items": { "$ref": "#/components/schemas/TestResult" } }
+        }
+      },
+      "TestReportCreate": {
+        "type": "object",
+        "required": ["report_type", "tested_on", "tester_id"],
+        "properties": {
+          "report_type": { "$ref": "#/components/schemas/TestReportType" },
+          "tested_on": { "type": "string", "format": "date" },
+          "tester_id": { "type": "integer" },
+          "checked_by_id": { "type": "integer" },
+          "conclusion": { "type": "string" }
+        }
+      },
+      "TestReportUpdate": {
+        "type": "object",
+        "properties": {
+          "checked_by_id": { "type": "integer" },
+          "conclusion": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/TestReportStatus" }
+        }
+      },
+      "TestResult": {
+        "type": "object",
+        "required": ["result_id", "report_id", "indicator_id"],
+        "properties": {
+          "result_id": { "type": "integer" },
+          "report_id": { "type": "integer" },
+          "indicator_id": { "type": "integer" },
+          "value_num": { "type": "number", "nullable": true },
+          "value_text": { "type": "string", "nullable": true },
+          "min_value": { "type": "number", "nullable": true },
+          "max_value": { "type": "number", "nullable": true },
+          "is_compliant": { "type": "boolean", "nullable": true }
+        }
+      },
+      "TestResultCreate": {
+        "type": "object",
+        "required": ["indicator_id"],
+        "properties": {
+          "indicator_id": { "type": "integer" },
+          "value_num": { "type": "number", "nullable": true },
+          "value_text": { "type": "string", "nullable": true },
+          "min_value": { "type": "number", "nullable": true },
+          "max_value": { "type": "number", "nullable": true },
+          "is_compliant": { "type": "boolean", "nullable": true }
+        }
+      },
+      "ChangeRequest": {
+        "type": "object",
+        "required": ["request_id", "request_no", "project_id", "subject", "description", "initiator_id", "created_on", "status"],
+        "properties": {
+          "request_id": { "type": "integer" },
+          "request_no": { "type": "string" },
+          "project_id": { "type": "integer" },
+          "subject": { "type": "string" },
+          "description": { "type": "string" },
+          "initiator_id": { "type": "integer" },
+          "created_on": { "type": "string", "format": "date-time" },
+          "status": { "$ref": "#/components/schemas/ChangeRequestStatus" }
+        }
+      },
+      "ChangeRequestCreate": {
+        "type": "object",
+        "required": ["project_id", "subject", "description", "initiator_id"],
+        "properties": {
+          "project_id": { "type": "integer" },
+          "subject": { "type": "string" },
+          "description": { "type": "string" },
+          "initiator_id": { "type": "integer" }
+        }
+      },
+      "ChangeRequestUpdate": {
+        "type": "object",
+        "properties": {
+          "subject": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "$ref": "#/components/schemas/ChangeRequestStatus" }
+        }
+      },
+      "ChangeRequestPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/ChangeRequest" } }
+            }
+          }
+        ]
+      },
+      "Approval": {
+        "type": "object",
+        "required": ["approval_id", "object_type", "object_id", "employee_id", "decision"],
+        "properties": {
+          "approval_id": { "type": "integer" },
+          "object_type": { "$ref": "#/components/schemas/ApprovalObjectType" },
+          "object_id": { "type": "integer" },
+          "employee_id": { "type": "integer" },
+          "approval_role": { "type": "string" },
+          "decision": { "$ref": "#/components/schemas/ApprovalDecision" },
+          "decided_at": { "type": "string", "format": "date-time", "nullable": true },
+          "comment": { "type": "string", "nullable": true }
+        }
+      },
+      "ApprovalCreate": {
+        "type": "object",
+        "required": ["object_type", "object_id", "employee_id", "approval_role"],
+        "properties": {
+          "object_type": { "$ref": "#/components/schemas/ApprovalObjectType" },
+          "object_id": { "type": "integer" },
+          "employee_id": { "type": "integer" },
+          "approval_role": { "type": "string" },
+          "comment": { "type": "string", "nullable": true }
+        }
+      },
+      "ApprovalPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/Approval" } }
+            }
+          }
+        ]
+      },
+      "EmployeeRef": {
+        "type": "object",
+        "required": ["employee_id", "full_name"],
+        "properties": {
+          "employee_id": { "type": "integer" },
+          "full_name": { "type": "string" },
+          "department_id": { "type": "integer" },
+          "department_name": { "type": "string" },
+          "position": { "type": "string" },
+          "roles": { "type": "array", "items": { "$ref": "#/components/schemas/UserRole" } }
+        }
+      },
+      "ItemRef": {
+        "type": "object",
+        "required": ["item_id", "code", "name", "item_type", "unit"],
+        "properties": {
+          "item_id": { "type": "integer" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "item_type": { "type": "string", "enum": ["raw_material", "ingredient", "packaging", "finished_product"] },
+          "unit": { "type": "string" },
+          "is_active": { "type": "boolean" }
+        }
+      },
+      "BatchRef": {
+        "type": "object",
+        "required": ["batch_id", "batch_no", "item_id", "quantity", "status"],
+        "properties": {
+          "batch_id": { "type": "integer" },
+          "batch_no": { "type": "string" },
+          "item_id": { "type": "integer" },
+          "quantity": { "type": "number" },
+          "status": { "type": "string" },
+          "warehouse_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "EquipmentRef": {
+        "type": "object",
+        "required": ["equipment_id", "inventory_no", "name", "equipment_type", "status"],
+        "properties": {
+          "equipment_id": { "type": "integer" },
+          "inventory_no": { "type": "string" },
+          "name": { "type": "string" },
+          "equipment_type": { "type": "string" },
+          "capacity": { "type": "number", "nullable": true },
+          "capacity_unit": { "type": "string", "nullable": true },
+          "status": { "type": "string" }
+        }
+      },
+      "PmScheduleItemRef": {
+        "type": "object",
+        "required": ["pm_item_id", "equipment_id", "planned_date", "status"],
+        "properties": {
+          "pm_item_id": { "type": "integer" },
+          "equipment_id": { "type": "integer" },
+          "planned_date": { "type": "string", "format": "date" },
+          "status": { "type": "string" }
+        }
+      },
+      "NormativeDocRef": {
+        "type": "object",
+        "required": ["doc_id", "doc_type", "doc_number", "title"],
+        "properties": {
+          "doc_id": { "type": "integer" },
+          "doc_type": { "type": "string", "enum": ["regulation", "law", "technical_regulation", "gost", "test_method"] },
+          "doc_number": { "type": "string" },
+          "title": { "type": "string" },
+          "version": { "type": "string", "nullable": true }
+        }
+      },
+      "IndicatorRef": {
+        "type": "object",
+        "required": ["indicator_id", "code", "name", "unit"],
+        "properties": {
+          "indicator_id": { "type": "integer" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "unit": { "type": "string" },
+          "method_doc_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "IndicatorNormRef": {
+        "type": "object",
+        "required": ["norm_id", "indicator_id", "item_id"],
+        "properties": {
+          "norm_id": { "type": "integer" },
+          "indicator_id": { "type": "integer" },
+          "item_id": { "type": "integer" },
+          "min_value": { "type": "number", "nullable": true },
+          "max_value": { "type": "number", "nullable": true }
+        }
+      },
+      "CategoryRef": {
+        "type": "object",
+        "required": ["category_id", "name"],
+        "properties": {
+          "category_id": { "type": "integer" },
+          "name": { "type": "string" },
+          "parent_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "WorkAdmissionRef": {
+        "type": "object",
+        "required": ["admission_id", "work_type", "admitted"],
+        "properties": {
+          "admission_id": { "type": "integer" },
+          "work_type": { "type": "string" },
+          "admitted": { "type": "boolean" },
+          "employee_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": ["notification_id", "recipient_id", "subject", "message", "created_at"],
+        "properties": {
+          "notification_id": { "type": "integer" },
+          "recipient_id": { "type": "integer" },
+          "subject": { "type": "string" },
+          "message": { "type": "string" },
+          "object_type": { "type": "string", "nullable": true },
+          "object_id": { "type": "integer", "nullable": true },
+          "is_read": { "type": "boolean" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "read_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "NotificationCreate": {
+        "type": "object",
+        "required": ["recipient_id", "subject", "message"],
+        "properties": {
+          "recipient_id": { "type": "integer" },
+          "subject": { "type": "string" },
+          "message": { "type": "string" },
+          "object_type": { "type": "string", "nullable": true },
+          "object_id": { "type": "integer", "nullable": true }
+        }
+      },
+      "NotificationPage": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Pagination" },
+          {
+            "type": "object",
+            "properties": {
+              "items": { "type": "array", "items": { "$ref": "#/components/schemas/Notification" } }
+            }
+          }
+        ]
+      },
+      "ProjectsStatusReport": {
+        "type": "object",
+        "properties": {
+          "generated_at": { "type": "string", "format": "date-time" },
+          "total_projects": { "type": "integer" },
+          "by_status": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "status": { "$ref": "#/components/schemas/ProjectStatus" },
+                "count": { "type": "integer" }
+              }
+            }
+          },
+          "overdue": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProductProject" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract": {
+    "name": "ИС обеспечения производственных мощностей ПАО «Абрау-Дюрсо» — API процесса 2.3",
+    "version": "1.0.0",
+    "status": "draft",
+    "date": "2026-12-12",
+    "scope": "Процесс 2.3 «СанПиН, безопасность, контроль качества», подпроцессы 1–6",
+    "owner": "дата-архитектор Кутузов Д.Ю."
+  },
+  "base": {
+    "url": "https://api.abrau-is.local/v1",
+    "protocol": "https",
+    "content_type": "application/json; charset=utf-8",
+    "encoding": "UTF-8",
+    "versioning": {
+      "strategy": "path",
+      "current": "v1",
+      "deprecation_policy": "ломающие изменения — новая версия /v2, старая поддерживается 6 месяцев",
+      "headers": ["Deprecation", "Sunset"]
+    }
+  },
+  "conventions": {
+    "dates": {
+      "date": "YYYY-MM-DD",
+      "datetime": "YYYY-MM-DDTHH:mm:ss±hh:mm",
+      "timezone": "Europe/Moscow (+03:00)"
+    },
+    "numbers": {
+      "decimal_separator": ".",
+      "value_precision": 4,
+      "quantity_precision": 3
+    },
+    "null_handling": {
+      "nullable_fields": "передаются как null, не пустой строкой",
+      "patch_semantics": {
+        "absent_field": "не менять",
+        "null_value": "очистить (если поле nullable)"
+      }
+    },
+    "required_fields": "поля NOT NULL в ER-модели обязательны в POST/PUT",
+    "ids": "целые числа (INT UNSIGNED)",
+    "enums": {
+      "batch.status": ["в переработке", "на контроле", "на удержании", "разрешена к выпуску", "на хранении", "выдана со склада", "срок хранения истёк", "передана", "израсходована"],
+      "batch_release.decision": ["разрешить выпуск", "удержать", "снять удержание"],
+      "nonconformity.status": ["сигнал", "рассматривается", "решение утверждено", "исполнено", "закрыто"],
+      "nc_decision.decision_type": ["доработка", "переработка", "понижение сорта", "утилизация", "изъятие"],
+      "sanitation.ready_status": ["допущено", "запрещено"],
+      "incident.category": ["микротравма", "лёгкий", "тяжёлый", "групповой", "со смертельным исходом"]
+    },
+    "expansion": {
+      "param": "expand",
+      "example": "?expand=batch,test_report",
+      "fields_param": "?fields=id,batch_no,status"
+    }
+  },
+  "request_format": {
+    "headers": {
+      "Authorization": "Bearer <JWT>",
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "X-Request-ID": "<uuid>",
+      "Idempotency-Key": "<uuid> (для критичных POST)"
+    },
+    "pagination": {
+      "page": "?page=1",
+      "limit": "?limit=50 (max 200, default 50)",
+      "sort": "?sort=created_at",
+      "order": "?order=desc",
+      "cursor": "?cursor=<opaque>&limit= (для больших выборок)"
+    },
+    "filtering": {
+      "example": "?status=active&batch_id=123&date_from=2026-01-01&date_to=2026-12-31",
+      "search": "?q=<строка>"
+    }
+  },
+  "response_format": {
+    "success": {
+      "data": "object | array",
+      "meta": {
+        "request_id": "uuid",
+        "timestamp": "ISO 8601",
+        "page": "integer",
+        "limit": "integer",
+        "total": "integer"
+      }
+    },
+    "error": {
+      "error": {
+        "code": "string",
+        "message": "string",
+        "details": [
+          { "field": "string", "issue": "string", "value": "any" }
+        ],
+        "request_id": "uuid",
+        "timestamp": "ISO 8601"
+      }
+    }
+  },
+  "auth": {
+    "scheme": "JWT Bearer",
+    "access_token_ttl_seconds": 900,
+    "refresh_token_ttl_seconds": 28800,
+    "token_claims": ["sub", "employee_id", "role", "permissions", "exp", "iat", "jti"],
+    "endpoints": {
+      "login": { "method": "POST", "path": "/auth/login", "body": { "login": "string", "password": "string" } },
+      "refresh": { "method": "POST", "path": "/auth/refresh", "body": { "refresh_token": "string" } },
+      "logout": { "method": "POST", "path": "/auth/logout" },
+      "me": { "method": "GET", "path": "/auth/me" }
+    },
+    "roles": {
+      "lab_assistant": {
+        "title": "лаборант",
+        "permissions": ["sample:create", "measurement:create", "test_report:create", "test_result:create"],
+        "objects": ["sample", "measurement", "test_report", "test_result", "indicator", "control_point"]
+      },
+      "otk_specialist": {
+        "title": "специалист ОТК",
+        "permissions": ["batch_release:create", "batch:read", "nonconformity:read"],
+        "objects": ["batch", "batch_release", "nonconformity", "test_report"]
+      },
+      "quality_head": {
+        "title": "начальник ОКК",
+        "permissions": ["nc_decision:approve", "batch_release:sign", "corrective_action:approve"],
+        "objects": ["*П3*", "approval"]
+      },
+      "sanitation_engineer": {
+        "title": "санконтроль",
+        "permissions": ["sanitation:create", "sanitation_plan:update", "sanitation:check"],
+        "objects": ["sanitation", "sanitation_plan", "downtime", "equipment"]
+      },
+      "ohs_engineer": {
+        "title": "инженер ОТ",
+        "permissions": ["ohs_briefing:create", "work_admission:create", "incident:create", "incident_notice:create"],
+        "objects": ["ohs_briefing", "work_admission", "incident", "incident_notice"]
+      },
+      "technologist": {
+        "title": "технолог",
+        "permissions": ["nonconformity:read", "corrective_action:create", "measurement:read"],
+        "objects": ["nonconformity", "corrective_action", "measurement", "batch"]
+      },
+      "warehouse_clerk": {
+        "title": "сотрудник склада",
+        "permissions": ["batch:read", "batch:update_status"],
+        "objects": ["batch", "storage_check"]
+      },
+      "admin": {
+        "title": "системный администратор",
+        "permissions": ["*"],
+        "objects": ["*"]
+      }
+    },
+    "access_restrictions": {
+      "department_scope": "сотрудник видит объекты своего подразделения, кроме admin/quality_head",
+      "personal_data_ot": "поля injured_id, description доступны только ohs_engineer, admin, quality_head; остальным — 403 ACCESS_DENIED"
+    }
+  },
+  "errors": {
+    "http_codes": {
+      "200": "OK — успешное чтение/обновление",
+      "201": "Created — объект создан (+ Location)",
+      "202": "Accepted — асинхронная операция (+ Location: /v1/jobs/{id})",
+      "204": "No Content — успешное удаление",
+      "304": "Not Modified — кэш справочника актуален",
+      "400": "Bad Request — синтаксическая ошибка",
+      "401": "Unauthorized — нет/просрочен токен",
+      "403": "Forbidden — недостаточно прав",
+      "404": "Not Found — объект не найден",
+      "409": "Conflict — нарушение уникальности/бизнес-правила",
+      "422": "Unprocessable Entity — ошибка валидации",
+      "429": "Too Many Requests — rate limit",
+      "500": "Internal Server Error",
+      "503": "Service Unavailable — перегрузка/обслуживание"
+    },
+    "application_codes": {
+      "VALIDATION_ERROR": { "http": 422, "description": "Нарушены правила полей (обязательность, диапазон, формат)" },
+      "NOT_FOUND": { "http": 404, "description": "Объект не существует" },
+      "DUPLICATE_KEY": { "http": 409, "description": "Нарушение UNIQUE (batch_no, report_no)" },
+      "FOREIGN_KEY_VIOLATION": { "http": 409, "description": "Ссылка на несуществующий объект" },
+      "INVALID_STATUS_TRANSITION": { "http": 409, "description": "Недопустимый переход статуса" },
+      "NONCONFORMITY_OPEN": { "http": 409, "description": "Попытка выпустить партию с открытым несоответствием" },
+      "ACCESS_DENIED": { "http": 403, "description": "Нет прав на объект/поле" },
+      "RATE_LIMITED": { "http": 429, "description": "Превышен лимит запросов" },
+      "STALE_VERSION": { "http": 409, "description": "Конфликт оптимистичной блокировки (If-Match)" },
+      "INTERNAL_ERROR": { "http": 500, "description": "Внутренняя ошибка" }
+    },
+    "example_validation_error": {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "Ошибка валидации полей",
+        "details": [
+          { "field": "min_value", "issue": "GREATER_THAN_MAX", "value": 10.5, "max_value": 9.0 },
+          { "field": "indicator_id", "issue": "REQUIRED" }
+        ]
+      }
+    }
+  },
+  "endpoints": {
+    "subprocess_1_lab_control": [
+      { "method": "GET", "path": "/control-points", "object": "control_point", "permission": "*", "description": "Список точек контроля" },
+      { "method": "GET", "path": "/indicator-norms", "object": "indicator_norm", "permission": "*", "description": "Нормативы (фильтр control_point_id, item_id)" },
+      { "method": "POST", "path": "/samples", "object": "sample", "permission": "sample:create", "description": "Регистрация пробы (шаг 1.2)" },
+      { "method": "GET", "path": "/samples/{id}", "object": "sample", "permission": "*", "description": "Проба" },
+      { "method": "POST", "path": "/measurements", "object": "measurement", "permission": "measurement:create", "description": "Замер (шаг 1.3)" },
+      { "method": "POST", "path": "/test-reports", "object": "test_report", "permission": "test_report:create", "description": "Протокол испытаний (шаг 1.4)" },
+      { "method": "POST", "path": "/test-reports/{id}/results", "object": "test_result", "permission": "test_result:create", "description": "Результаты испытаний" },
+      { "method": "POST", "path": "/nonconformities", "object": "nonconformity", "permission": "nonconformity:create", "description": "Сигнал об отклонении (шаг 1.5)" }
+    ],
+    "subprocess_2_release": [
+      { "method": "GET", "path": "/batches/{id}/release-check", "object": ["batch", "sample", "test_report"], "permission": "batch:read", "description": "Сверка комплекта (шаг 2.1)" },
+      { "method": "GET", "path": "/nonconformities?batch_id={id}&status=открыто", "object": "nonconformity", "permission": "nonconformity:read", "description": "Открытые несоответствия (шаг 2.2)" },
+      { "method": "POST", "path": "/batch-releases", "object": "batch_release", "permission": "batch_release:create", "description": "Решение о выпуске/удержании (шаги 2.3–2.5)", "business_rules": ["NONCONFORMITY_OPEN при decision=разрешить выпуск и открытом nonconformity", "атомарная смена batch.status"] }
+    ],
+    "subprocess_3_nonconformity": [
+      { "method": "POST", "path": "/nonconformities/{id}/batches", "object": "nonconformity_batch", "permission": "nonconformity:update", "description": "Привязка затронутых партий (шаг 3.1)" },
+      { "method": "GET", "path": "/nonconformities/{id}/traceability", "object": ["batch_link", "process_operation"], "permission": "nonconformity:read", "description": "Прослеживаемость (шаг 3.2)" },
+      { "method": "POST", "path": "/nc-decisions", "object": "nc_decision", "permission": "nc_decision:create", "description": "Решение (шаг 3.3)", "business_rules": ["chk_corrective_action_basis: хотя бы одно из nonconformity_id, incident_id, measurement_id"] },
+      { "method": "POST", "path": "/nc-decisions/{id}/approve", "object": "approval", "permission": "nc_decision:approve", "description": "Согласование/утверждение" },
+      { "method": "PATCH", "path": "/nc-decisions/{id}", "object": "nc_decision", "permission": "nc_decision:execute", "description": "Отметка об исполнении (шаг 3.4)" },
+      { "method": "POST", "path": "/corrective-actions", "object": "corrective_action", "permission": "corrective_action:create", "description": "CAPA (шаг 3.5)" }
+    ],
+    "subprocess_4_sanitation": [
+      { "method": "GET", "path": "/sanitation-plans", "object": "sanitation_plan", "permission": "*", "description": "График обработки (шаг 4.1)" },
+      { "method": "POST", "path": "/sanitations", "object": "sanitation", "permission": "sanitation:create", "description": "Запись обработки (шаг 4.2)" },
+      { "method": "PATCH", "path": "/sanitations/{id}/check", "object": ["sanitation", "equipment"], "permission": "sanitation:check", "description": "Проверка по карте, ready_status (шаг 4.3)", "business_rules": ["атомарная смена equipment.status"] },
+      { "method": "POST", "path": "/measurements", "object": "measurement", "permission": "measurement:create", "description": "Замер по программе (шаг 4.4)" },
+      { "method": "POST", "path": "/corrective-actions", "object": "corrective_action", "permission": "corrective_action:create", "description": "Меры при нарушении (шаг 4.5)" },
+      { "method": "POST", "path": "/downtimes", "object": "downtime", "permission": "downtime:create", "description": "Время остановки оборудования (шаг 4.1)" }
+    ],
+    "subprocess_5_ohs": [
+      { "method": "GET", "path": "/employees/{id}/briefings", "object": "ohs_briefing", "permission": "ohs_briefing:read", "description": "История инструктажей" },
+      { "method": "POST", "path": "/ohs-briefings", "object": "ohs_briefing", "permission": "ohs_briefing:create", "description": "Запись об инструктаже (шаги 5.2–5.3)" },
+      { "method": "POST", "path": "/work-admissions", "object": "work_admission", "permission": "work_admission:create", "description": "Допуск к работе (шаг 5.4)", "business_rules": ["admitted=true только если все *_ok=true"] },
+      { "method": "GET", "path": "/normative-docs?doc_type=программа инструктажа", "object": "normative_doc", "permission": "*", "description": "Программы инструктажа (шаг 5.1)" }
+    ],
+    "subprocess_6_incidents": [
+      { "method": "POST", "path": "/incidents", "object": "incident", "permission": "incident:create", "description": "Регистрация сообщения (шаги 6.1–6.2)" },
+      { "method": "POST", "path": "/incidents/{id}/notices", "object": "incident_notice", "permission": "incident_notice:create", "description": "Извещение (шаг 6.3)", "async": true, "returns": "202 Accepted + Location: /v1/jobs/{job_id}" },
+      { "method": "PATCH", "path": "/incidents/{id}", "object": "incident", "permission": "incident:update", "description": "Акт расследования (шаг 6.4)" },
+      { "method": "POST", "path": "/corrective-actions", "object": "corrective_action", "permission": "corrective_action:create", "description": "Меры по микротравме" }
+    ],
+    "service": [
+      { "method": "GET", "path": "/v1/jobs/{job_id}", "description": "Статус асинхронной задачи (queued, running, done, failed)" },
+      { "method": "GET", "path": "/v1/events", "protocol": "WebSocket/SSE", "description": "Push-уведомления о смене статуса партии и новых несоответствиях" }
+    ]
+  },
+  "business_rules": {
+    "chk_sample_basis": "либо batch_id, либо prototype_id обязателен (иначе 422 VALIDATION_ERROR)",
+    "batch_release_atomicity": "POST /batch-releases + смена batch.status + запись в audit_log — одна транзакция",
+    "sanitation_equipment_status": "PATCH /sanitations/{id}/check меняет equipment.status атомарно; ready_status=запрещено → equipment.status=запрещено к использованию",
+    "work_admission_rule": "admitted=true допустимо только если briefing_ok, training_ok, exam_ok, internship_ok = true",
+    "corrective_action_basis": "хотя бы одно из nonconformity_id, incident_id, measurement_id",
+    "idempotency": "POST для batch-releases, nc-decisions, incidents, sanitations поддерживает Idempotency-Key (24 ч)"
+  },
+  "performance": {
+    "sla": {
+      "get_list_p95_ms": 300,
+      "get_single_p95_ms": 150,
+      "write_p95_ms": 500,
+      "availability_percent": 99.5,
+      "read_rps": 200,
+      "write_rps": 50,
+      "concurrent_users": 500
+    },
+    "pagination": { "default_limit": 50, "max_limit": 200, "cursor_for": ["measurements", "audit_log"] },
+    "rate_limiting": {
+      "per_user_per_min": 100,
+      "per_ip_per_min": 1000,
+      "response": "429 RATE_LIMITED + Retry-After: 60"
+    },
+    "caching": {
+      "reference_data": "Cache-Control: public, max-age=300 + ETag (control_points, indicator_norms, normative_docs)",
+      "operational_data": "Cache-Control: no-store",
+      "conditional": "If-None-Match → 304 Not Modified"
+    },
+    "concurrency": {
+      "pessimistic": "SELECT ... FOR UPDATE для batch.status и equipment.status",
+      "optimistic": "If-Match: <version> для PATCH → 409 STALE_VERSION при конфликте"
+    },
+    "degradation": {
+      "write_priority_over_read": "при 80% лимита RPS",
+      "db_unavailable": "503 + Retry-After: 30",
+      "circuit_breaker": "внешние интеграции: таймаут 3 с, fallback — очередь"
+    },
+    "audit": {
+      "table": "audit_log",
+      "fields": ["user_id", "object_type", "object_id", "action", "changes", "logged_at"],
+      "tracing": "X-Request-ID сохраняется в логах и возвращается в ответе"
+    }
+  },
+  "data_flows_mapping": [
+    { "flow_no": 1, "step": "1.1", "endpoint": "/indicator-norms", "method": "GET" },
+    { "flow_no": 2, "step": "1.2", "endpoint": "/batches/{id}, /equipment/{id}", "method": "GET" },
+    { "flow_no": 3, "step": "1.2–1.3", "endpoint": "/samples", "method": "POST" },
+    { "flow_no": 4, "step": "1.3", "endpoint": "/measurements", "method": "POST" },
+    { "flow_no": 5, "step": "1.3–1.4", "endpoint": "/test-reports, /test-reports/{id}/results", "method": "POST" },
+    { "flow_no": 6, "step": "1.5", "endpoint": "/nonconformities", "method": "POST" },
+    { "flow_no": 7, "step": "2.1", "endpoint": "/batches/{id}/release-check", "method": "GET" },
+    { "flow_no": 8, "step": "2.1", "endpoint": "/indicator-norms, /normative-docs/{id}", "method": "GET" },
+    { "flow_no": 9, "step": "2.2", "endpoint": "/nonconformities?batch_id=, /nc-decisions?nonconformity_id=", "method": "GET" },
+    { "flow_no": 10, "step": "2.3–2.4", "endpoint": "/batch-releases", "method": "POST" },
+    { "flow_no": 11, "step": "2.3–2.5", "endpoint": "/batch-releases", "method": "POST" },
+    { "flow_no": 12, "step": "3.1", "endpoint": "/nonconformities/{id}/batches", "method": "POST" },
+    { "flow_no": 13, "step": "3.2", "endpoint": "/nonconformities/{id}/traceability", "method": "GET" },
+    { "flow_no": 14, "step": "3.2–3.3", "endpoint": "/nc-decisions, /nc-decisions/{id}/approve", "method": "POST" },
+    { "flow_no": 15, "step": "3.4", "endpoint": "/nc-decisions/{id}", "method": "PATCH" },
+    { "flow_no": 16, "step": "3.5", "endpoint": "/corrective-actions", "method": "POST" },
+    { "flow_no": 17, "step": "4.1, 4.3", "endpoint": "/sanitation-plans, /sanitations/{id}/check", "method": "GET, PATCH" },
+    { "flow_no": 18, "step": "4.1", "endpoint": "/sanitations (is_unscheduled=true)", "method": "POST" },
+    { "flow_no": 19, "step": "4.1", "endpoint": "/downtimes", "method": "POST" },
+    { "flow_no": 20, "step": "4.2–4.3", "endpoint": "/sanitations, /sanitations/{id}/check", "method": "POST, PATCH" },
+    { "flow_no": 21, "step": "4.4", "endpoint": "/indicator-norms, /control-points", "method": "GET" },
+    { "flow_no": 22, "step": "4.4–4.5", "endpoint": "/measurements, /corrective-actions, /nonconformities", "method": "POST" },
+    { "flow_no": 23, "step": "5.1", "endpoint": "/employees/{id}, /work-admissions", "method": "GET, POST" },
+    { "flow_no": 24, "step": "5.1–5.2", "endpoint": "/normative-docs?doc_type=программа инструктажа", "method": "GET" },
+    { "flow_no": 25, "step": "5.2–5.3", "endpoint": "/ohs-briefings", "method": "POST" },
+    { "flow_no": 26, "step": "5.4", "endpoint": "/work-admissions", "method": "POST" },
+    { "flow_no": 27, "step": "6.1–6.2", "endpoint": "/incidents", "method": "POST" },
+    { "flow_no": 28, "step": "6.4", "endpoint": "/incidents/{id}", "method": "PATCH" },
+    { "flow_no": 29, "step": "6.2, 6.4", "endpoint": "/incidents, /corrective-actions", "method": "POST" },
+    { "flow_no": 30, "step": "6.3", "endpoint": "/incidents/{id}/notices", "method": "POST" },
+    { "flow_no": 31, "step": "6.4", "endpoint": "/incidents/{id}", "method": "PATCH" }
+  ],
+  "er_objects_used": [
+    "department", "employee", "item", "equipment", "batch", "batch_link",
+    "normative_doc", "indicator", "control_point", "indicator_norm", "sample",
+    "test_report", "test_result", "measurement", "approval", "user_account",
+    "user_role", "audit_log", "batch_transfer", "process_operation",
+    "nonconformity", "nonconformity_batch", "nc_decision", "corrective_action",
+    "batch_release", "sanitation_plan", "sanitation", "downtime",
+    "ohs_briefing", "work_admission", "incident", "incident_notice"
+  ],
+  "examples": {
+    "login_request": { "login": "ivanov_otk", "password": "********" },
+    "login_response": {
+      "data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIs...",
+        "refresh_token": "dGhpcyBpcyBhIHJlZnJlc2g...",
+        "expires_in": 900,
+        "token_type": "Bearer",
+        "user": { "id": 42, "personnel_no": "00123", "full_name": "Иванов И.И.", "department_id": 7, "roles": ["otk_specialist"] }
+      }
+    },
+    "sample_create": {
+      "sample_no": "S-2026-0042",
+      "batch_id": 55,
+      "control_point_id": 3,
+      "sampled_at": "2026-12-12T09:00:00+03:00",
+      "sampled_by_id": 42,
+      "amount": "500 мл"
+    },
+    "release_check_response": {
+      "data": {
+        "batch": { "id": 55, "batch_no": "B-2026-0001", "status": "на контроле" },
+        "samples": [{ "id": 123, "sample_no": "S-2026-0042" }],
+        "test_reports": [{ "id": 77, "report_no": "TR-2026-0101", "conclusion": "соответствует", "status": "подписан" }],
+        "open_nonconformities": [],
+        "can_release": true,
+        "blocking_reasons": []
+      }
+    },
+    "batch_release_create": {
+      "batch_id": 55,
+      "decision": "разрешить выпуск",
+      "decided_by_id": 7,
+      "decided_at": "2026-12-12T10:15:30+03:00"
+    },
+    "work_admission_create": {
+      "employee_id": 42,
+      "work_type": "работы на высоте",
+      "briefing_ok": true,
+      "training_ok": true,
+      "exam_ok": true,
+      "internship_ok": true,
+      "admitted": true,
+      "decided_by_id": 7,
+      "decided_on": "2026-12-12"
+    },
+    "sanitation_check_patch": {
+      "checked_by_id": 15,
+      "check_result": "удовлетворительно",
+      "ready_status": "допущено"
+    }
+  }
+}

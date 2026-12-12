@@ -1,0 +1,2508 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Контракт API модуля ТОиР — процесс 2.2",
+    "version": "1.0.0",
+    "description": "ПАО «Абрау-Дюрсо», подгруппа 2. Проект по таблице «Интеграция БП и ER — П2 (2.2 ТОиР оборудования)». x-source-flows указывает исходные потоки. Адреса, коды статусов и механизм аутентификации подлежат согласованию."
+  },
+  "servers": [
+    {
+      "url": "https://toir.example.org/api/v1",
+      "description": "Условный адрес ТОиР"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "ППР"
+    },
+    {
+      "name": "Заявки и работы"
+    },
+    {
+      "name": "Калибровка"
+    },
+    {
+      "name": "Простои и отчёт"
+    },
+    {
+      "name": "Обмен с П3"
+    }
+  ],
+  "paths": {
+    "/equipment": {
+      "get": {
+        "operationId": "listEquipment",
+        "summary": "Получить реестр оборудования",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          1
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Equipment"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEquipment",
+        "summary": "Добавить оборудование",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          1
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Equipment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentInput"
+              }
+            }
+          }
+        },
+        "description": "Инвентарный номер уникален."
+      }
+    },
+    "/normative-documents": {
+      "get": {
+        "operationId": "listNormativeDocuments",
+        "summary": "Получить нормативные документы",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          2,
+          9,
+          10,
+          14
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NormativeDoc"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ]
+      }
+    },
+    "/maintenance-norms": {
+      "get": {
+        "operationId": "listMaintenanceNorms",
+        "summary": "Получить нормы ТОиР",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          2
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaintenanceNorm"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "equipment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/pm-schedules": {
+      "post": {
+        "operationId": "createSchedule",
+        "summary": "Сформировать график ППР",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          3,
+          4
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          }
+        },
+        "description": "Проверить даты периода и позиций. Производственный план остаётся в 1С:ERP."
+      }
+    },
+    "/pm-schedules/{id}/approve": {
+      "post": {
+        "operationId": "approveSchedule",
+        "summary": "Утвердить график ППР",
+        "tags": [
+          "ППР"
+        ],
+        "x-source-flows": [
+          4,
+          5
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "description": "Главный механик утверждает черновик после согласования окон."
+      }
+    },
+    "/repair-requests": {
+      "post": {
+        "operationId": "createRepairRequest",
+        "summary": "Зарегистрировать заявку",
+        "tags": [
+          "Заявки и работы"
+        ],
+        "x-source-flows": [
+          6
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairRequestInput"
+              },
+              "example": {
+                "equipment_id": "a8cd59f0-a461-46f6-91b5-d97f94e19bdd",
+                "failure_description": "Остановка привода",
+                "priority": "high"
+              }
+            }
+          }
+        },
+        "description": "Номер, время и автор формируются при регистрации."
+      }
+    },
+    "/maintenance-works": {
+      "post": {
+        "operationId": "assignWork",
+        "summary": "Назначить работу ТОиР",
+        "tags": [
+          "Заявки и работы"
+        ],
+        "x-source-flows": [
+          5,
+          6,
+          7
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignWork"
+              }
+            }
+          }
+        },
+        "description": "Указать заявку или позицию графика. Если указаны обе ссылки, они относятся к тому же оборудованию."
+      }
+    },
+    "/maintenance-works/{id}": {
+      "get": {
+        "operationId": "getWork",
+        "summary": "Получить назначенное задание или акт",
+        "tags": [
+          "Заявки и работы"
+        ],
+        "x-source-flows": [
+          8,
+          11,
+          13
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/maintenance-works/{id}/complete": {
+      "post": {
+        "operationId": "completeWork",
+        "summary": "Зафиксировать результат работы",
+        "tags": [
+          "Заявки и работы"
+        ],
+        "x-source-flows": [
+          10,
+          11,
+          13
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWork"
+              }
+            }
+          }
+        },
+        "description": "Исполнитель завершает назначенную либо возвращённую работу. Окончание не раньше начала. Для калибровки требуется сохранённый протокол."
+      }
+    },
+    "/maintenance-works/{id}/calibration-reports": {
+      "post": {
+        "operationId": "createCalibrationReport",
+        "summary": "Оформить протокол калибровки",
+        "tags": [
+          "Калибровка"
+        ],
+        "x-source-flows": [
+          9,
+          10,
+          12
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalibrationInput"
+              }
+            }
+          }
+        },
+        "description": "Оборудование и исполнитель подтягиваются из задания. Следующая дата не раньше даты калибровки."
+      }
+    },
+    "/maintenance-works/{id}/acceptance": {
+      "post": {
+        "operationId": "decideAcceptance",
+        "summary": "Принять работу или вернуть на доработку",
+        "tags": [
+          "Заявки и работы"
+        ],
+        "x-source-flows": [
+          13,
+          14,
+          16,
+          19
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Work"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptanceDecision"
+              }
+            }
+          }
+        },
+        "description": "Решение принимает главный механик. При возврате причина обязательна. Приёмка, проверка условий закрытия заявки и постановка события П3 в очередь выполняются согласованно."
+      }
+    },
+    "/downtime": {
+      "post": {
+        "operationId": "createDowntime",
+        "summary": "Зарегистрировать простой",
+        "tags": [
+          "Простои и отчёт"
+        ],
+        "x-source-flows": [
+          15
+        ],
+        "responses": {
+          "201": {
+            "description": "Запись создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Downtime"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Одинаковый ключ и тело возвращают исходный результат. Одинаковый ключ с другим телом возвращает 409."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DowntimeInput"
+              }
+            }
+          }
+        },
+        "description": "При пустом окончании простой считается открытым. Связанные заявки и работы должны относиться к тому же оборудованию."
+      },
+      "get": {
+        "operationId": "listDowntime",
+        "summary": "Получить журнал простоев",
+        "tags": [
+          "Простои и отчёт"
+        ],
+        "x-source-flows": [
+          17
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Downtime"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "equipment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/downtime/{id}": {
+      "patch": {
+        "operationId": "closeDowntime",
+        "summary": "Указать окончание простоя",
+        "tags": [
+          "Простои и отчёт"
+        ],
+        "x-source-flows": [
+          15,
+          17
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Downtime"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DowntimeClose"
+              }
+            }
+          }
+        },
+        "description": "Окончание не раньше начала. Сервер вычисляет длительность в полных минутах."
+      }
+    },
+    "/reports/maintenance": {
+      "get": {
+        "operationId": "getMaintenanceReport",
+        "summary": "Сформировать отчёт ТОиР",
+        "tags": [
+          "Простои и отчёт"
+        ],
+        "x-source-flows": [
+          18
+        ],
+        "responses": {
+          "200": {
+            "description": "Операция выполнена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "period_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "period_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "equipment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "Показатели рассчитываются по графику, работам, простоям и протоколам. Границы отчётного периода и правила учёта пересечений уточняются до приёмки."
+      }
+    },
+    "/sanitation/integrations/maintenance-work-accepted": {
+      "post": {
+        "operationId": "receiveAcceptedWork",
+        "summary": "Принять сведения о работе ТОиР в П3",
+        "tags": [
+          "Обмен с П3"
+        ],
+        "x-source-flows": [
+          19
+        ],
+        "responses": {
+          "204": {
+            "description": "Сообщение принято"
+          },
+          "400": {
+            "description": "Ошибка формата или проверки данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Не выполнена аутентификация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных, состояния или ключа повторной передачи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "П3 недоступен. Повторить отправку с тем же event_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkAcceptedEvent"
+              },
+              "example": {
+                "event_id": "d215f040-8aff-4e16-86a3-2b479d90754f",
+                "schema_version": 1,
+                "event_type": "maintenance.work_accepted",
+                "maintenance_work_id": "f6381c84-a838-4b2d-85e0-3fcab8fb65d2",
+                "work_no": "ТО-00017",
+                "equipment_id": "a8cd59f0-a461-46f6-91b5-d97f94e19bdd",
+                "finished_at": "2026-12-12T11:45:00+03:00"
+              }
+            }
+          }
+        },
+        "description": "П3 определяет is_unscheduled по своим правилам. Повтор сообщения с тем же event_id и данными возвращает 204 без дубля. Тот же event_id с другими данными возвращает 409.",
+        "servers": [
+          {
+            "url": "https://sanitation.example.org/api/v1",
+            "description": "Условный адрес П3"
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "EquipmentInput": {
+        "type": "object",
+        "properties": {
+          "inventory_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "department_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "equipment_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "manufacturer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serial_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "commissioned_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "capacity_unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_measuring": {
+            "type": "boolean"
+          },
+          "calibration_interval_m": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "inventory_no",
+          "name",
+          "department_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "NormativeDoc": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "doc_number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "doc_number",
+          "title",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "MaintenanceNorm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interval_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "labor_hours": {
+            "type": "number",
+            "minimum": 0
+          },
+          "downtime_hours": {
+            "type": "number",
+            "minimum": 0
+          },
+          "doc_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "equipment_id",
+          "work_type",
+          "interval_days",
+          "labor_hours",
+          "downtime_hours",
+          "doc_id"
+        ],
+        "additionalProperties": false
+      },
+      "ScheduleItemInput": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "norm_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planned_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "planned_labor_hours": {
+            "type": "number",
+            "minimum": 0
+          },
+          "window_agreed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "equipment_id",
+          "norm_id",
+          "planned_date",
+          "planned_labor_hours",
+          "window_agreed"
+        ],
+        "additionalProperties": false
+      },
+      "ScheduleInput": {
+        "type": "object",
+        "properties": {
+          "period_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleItemInput"
+            }
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "version",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "RepairRequestInput": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "failure_description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "high",
+              "urgent"
+            ]
+          }
+        },
+        "required": [
+          "equipment_id",
+          "failure_description",
+          "priority"
+        ],
+        "additionalProperties": false
+      },
+      "AssignWork": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_type": {
+            "type": "string",
+            "enum": [
+              "maintenance",
+              "repair",
+              "calibration"
+            ]
+          },
+          "executor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schedule_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "equipment_id",
+          "work_type",
+          "executor_id"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "schedule_item_id"
+            ]
+          },
+          {
+            "required": [
+              "request_id"
+            ]
+          }
+        ]
+      },
+      "CompleteWork": {
+        "type": "object",
+        "properties": {
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "labor_hours_fact": {
+            "type": "number",
+            "minimum": 0
+          },
+          "result_description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "act_no": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "started_at",
+          "finished_at",
+          "labor_hours_fact",
+          "result_description",
+          "act_no"
+        ],
+        "additionalProperties": false
+      },
+      "CalibrationInput": {
+        "type": "object",
+        "properties": {
+          "report_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method_doc_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "calibrated_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "error_value": {
+            "type": "number"
+          },
+          "next_due_on": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "report_no",
+          "method_doc_id",
+          "calibrated_on",
+          "result"
+        ],
+        "additionalProperties": false
+      },
+      "DowntimeInput": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "equipment_id",
+          "started_at",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "DowntimeClose": {
+        "type": "object",
+        "properties": {
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "finished_at"
+        ],
+        "additionalProperties": false
+      },
+      "WorkAcceptedEvent": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema_version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "maintenance.work_accepted"
+            ]
+          },
+          "maintenance_work_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "event_id",
+          "schema_version",
+          "event_type",
+          "maintenance_work_id",
+          "work_no",
+          "equipment_id",
+          "finished_at"
+        ],
+        "additionalProperties": false,
+        "example": {
+          "event_id": "d215f040-8aff-4e16-86a3-2b479d90754f",
+          "schema_version": 1,
+          "event_type": "maintenance.work_accepted",
+          "maintenance_work_id": "f6381c84-a838-4b2d-85e0-3fcab8fb65d2",
+          "work_no": "ТО-00017",
+          "equipment_id": "a8cd59f0-a461-46f6-91b5-d97f94e19bdd",
+          "finished_at": "2026-12-12T11:45:00+03:00"
+        }
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "period_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "scheduled_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "accepted_work_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "closed_downtime_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overdue_calibration_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "scheduled_count",
+          "accepted_work_count",
+          "closed_downtime_minutes",
+          "overdue_calibration_count"
+        ],
+        "additionalProperties": false
+      },
+      "Work": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_type": {
+            "type": "string",
+            "enum": [
+              "maintenance",
+              "repair",
+              "calibration"
+            ]
+          },
+          "schedule_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assigned_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assigned_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "assigned",
+              "completed",
+              "returned",
+              "accepted"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "labor_hours_fact": {
+            "type": "number",
+            "minimum": 0
+          },
+          "result_description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "act_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "accepted_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "work_no",
+          "equipment_id",
+          "work_type",
+          "assigned_by_id",
+          "executor_id",
+          "assigned_at",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Equipment": {
+        "type": "object",
+        "properties": {
+          "inventory_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "department_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "equipment_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          },
+          "manufacturer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "serial_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "commissioned_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "capacity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "capacity_unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_measuring": {
+            "type": "boolean"
+          },
+          "calibration_interval_m": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "inventory_no",
+          "name",
+          "department_id",
+          "status",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "ScheduleItem": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "norm_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planned_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "planned_labor_hours": {
+            "type": "number",
+            "minimum": 0
+          },
+          "window_agreed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schedule_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "done",
+              "cancelled"
+            ]
+          }
+        },
+        "required": [
+          "equipment_id",
+          "norm_id",
+          "planned_date",
+          "planned_labor_hours",
+          "window_agreed",
+          "id",
+          "schedule_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "period_start": {
+            "type": "string",
+            "format": "date"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleItem"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "compiled_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "approved"
+            ]
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "version",
+          "items",
+          "id",
+          "compiled_by_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "RepairRequest": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "failure_description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "high",
+              "urgent"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requested_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "assigned",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "equipment_id",
+          "failure_description",
+          "priority",
+          "id",
+          "request_no",
+          "registered_at",
+          "requested_by_id",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "CalibrationReport": {
+        "type": "object",
+        "properties": {
+          "report_no": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method_doc_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "calibrated_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail"
+            ]
+          },
+          "error_value": {
+            "type": "number"
+          },
+          "next_due_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executor_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "report_no",
+          "method_doc_id",
+          "calibrated_on",
+          "result",
+          "id",
+          "work_id",
+          "equipment_id",
+          "executor_id"
+        ],
+        "additionalProperties": false
+      },
+      "Downtime": {
+        "type": "object",
+        "properties": {
+          "equipment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "work_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recorded_by_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "required": [
+          "equipment_id",
+          "started_at",
+          "reason",
+          "id",
+          "recorded_by_id",
+          "duration_minutes"
+        ],
+        "additionalProperties": false
+      },
+      "AcceptanceDecision": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "accept"
+                ]
+              }
+            },
+            "required": [
+              "decision"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "return"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  }
+}

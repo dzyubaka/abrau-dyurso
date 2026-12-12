@@ -1,0 +1,5786 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ПАО «Абрау-Дюрсо» — API процесса 2.5 «Хранение»",
+    "version": "1.0.0-draft",
+    "description": "Проектный контракт фронтенд ↔ бэкенд, подгруппа 5. Основание: «Описание интеграции потоков данных процесса 2.5 «Хранение» и объектов модели данных», 34 потока; макеты документов ХР-1…ХР-7. Имена ER-атрибутов сохранены. URI, типы, обязательность, авторизация, состояния, состав DTO и правила переходов — предложения для согласования, а не утверждённая схема БД. Примеры условные, согласованы с примерами заполнения форм ХР-1…ХР-7, не производственные данные. Входные данные смежных процессов (акты передачи партий, протоколы испытаний и решения о выпуске П3) доступны на чтение; физическое управление складским оборудованием и отдельная реализация обмена с П3 и отгрузкой (2.7) не входят в этот контракт. JSON UTF-8. Количества передаются как JSON number в единице номенклатуры; точность и единицы согласовать. Остатки не хранятся отдельно и вычисляются по складским операциям. Idempotency-Key обязателен для POST; хранение и область ключа (пользователь + операция) согласовать. Персональные идентификаторы фактических исполнителей определяются из токена. x-roles задаёт проектную матрицу прав. Базовые списки ограничены доступными пользователю ресурсами; пагинация — после согласования объёмов."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Предлагаемый относительный базовый путь; хост определяется окружением."
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "2.5.1 · Принять и учесть партии"
+    },
+    {
+      "name": "2.5.2 · Разместить партии"
+    },
+    {
+      "name": "2.5.3 · Контролировать хранение"
+    },
+    {
+      "name": "2.5.4 · Переместить и выдать партии"
+    },
+    {
+      "name": "2.5.5 · Обобщить складской учёт"
+    }
+  ],
+  "paths": {
+    "/incoming-transfers": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить входящие акты передачи партий",
+        "operationId": "listIncomingTransfers",
+        "description": "Акты передачи партий косточек (участок подготовки косточек) и масла (участки отжима и розлива), адресованные складу пользователя, с партией, номенклатурой и связями прослеживаемости. Чтение данных предшествующих процессов.",
+        "x-source-flows": [
+          1,
+          2
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "received",
+            "in": "query",
+            "required": false,
+            "description": "true — принятые, false — ожидающие приёмки.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncomingTransferDetails"
+                  }
+                },
+                "example": [
+                  {
+                    "batch_transfer": {
+                      "id": 3412,
+                      "act_no": "НП-318",
+                      "batch_id": 2141,
+                      "quantity": 5600,
+                      "from_department_id": 721,
+                      "to_department_id": 711,
+                      "transferred_at": "2026-12-02T09:40:00+03:00",
+                      "transferred_by_id": 5511,
+                      "received_by_id": null,
+                      "received_at": null
+                    },
+                    "batch": {
+                      "id": 2141,
+                      "batch_no": "К-26-0141",
+                      "item_id": 11,
+                      "quantity": 5600,
+                      "created_at": "2026-12-01T18:00:00+03:00",
+                      "expiry_date": null,
+                      "department_id": 721,
+                      "status": "transferred"
+                    },
+                    "item": {
+                      "id": 11,
+                      "code": "СР-001",
+                      "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                      "item_type": "raw_material",
+                      "unit": "кг",
+                      "shelf_life_days": 365
+                    },
+                    "batch_links": [
+                      {
+                        "source_batch_id": 1907,
+                        "result_batch_id": 2141
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/incoming-transfers/{transfer_id}": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить входящий акт передачи партии",
+        "operationId": "getIncomingTransfer",
+        "description": "Карточка акта, партии, номенклатуры и связей партий (из какой выжимки П1 получены косточки, из каких косточек — масло).",
+        "x-source-flows": [
+          1,
+          2
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingTransferDetails"
+                },
+                "example": {
+                  "batch_transfer": {
+                    "id": 3412,
+                    "act_no": "НП-318",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_department_id": 721,
+                    "to_department_id": 711,
+                    "transferred_at": "2026-12-02T09:40:00+03:00",
+                    "transferred_by_id": 5511,
+                    "received_by_id": null,
+                    "received_at": null
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": null,
+                    "department_id": 721,
+                    "status": "transferred"
+                  },
+                  "item": {
+                    "id": 11,
+                    "code": "СР-001",
+                    "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                    "item_type": "raw_material",
+                    "unit": "кг",
+                    "shelf_life_days": 365
+                  },
+                  "batch_links": [
+                    {
+                      "source_batch_id": 1907,
+                      "result_batch_id": 2141
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/incoming-transfers/{transfer_id}/receive": {
+      "post": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Принять партию по акту на проверку",
+        "operationId": "receiveTransfer",
+        "description": "Проверить, что акт адресован складу пользователя и ещё не принят. received_by_id берётся из авторизации; received_at не раньше transferred_at. Бэк устанавливает партии status=on_control («на контроле»). Повторная приёмка — 409.",
+        "x-source-flows": [
+          5
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingTransferDetails"
+                },
+                "example": {
+                  "batch_transfer": {
+                    "id": 3412,
+                    "act_no": "НП-318",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_department_id": 721,
+                    "to_department_id": 711,
+                    "transferred_at": "2026-12-02T09:40:00+03:00",
+                    "transferred_by_id": 5511,
+                    "received_by_id": 5501,
+                    "received_at": "2026-12-02T10:00:00+03:00"
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": null,
+                    "department_id": 721,
+                    "status": "on_control"
+                  },
+                  "item": {
+                    "id": 11,
+                    "code": "СР-001",
+                    "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                    "item_type": "raw_material",
+                    "unit": "кг",
+                    "shelf_life_days": 365
+                  },
+                  "batch_links": [
+                    {
+                      "source_batch_id": 1907,
+                      "result_batch_id": 2141
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferReceive"
+              },
+              "example": {
+                "received_at": "2026-12-02T10:00:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/test-reports": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить протоколы испытаний партии",
+        "operationId": "listBatchTestReports",
+        "description": "Протоколы лаборатории (П3) по пробам партии. Только чтение; протоколы создаёт П3.",
+        "x-source-flows": [
+          6
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BatchTestReport"
+                  }
+                },
+                "example": [
+                  {
+                    "test_report": {
+                      "id": 3601,
+                      "report_no": "ЛК-26-0533",
+                      "sample_id": 3600,
+                      "report_type": "Входной контроль косточек",
+                      "tested_on": "2026-12-02",
+                      "conclusion": "Соответствует",
+                      "status": "approved"
+                    },
+                    "sample": {
+                      "id": 3600,
+                      "sample_no": "ПБ-26-0533",
+                      "batch_id": 2141
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/admission-checks": {
+      "post": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Зарегистрировать допуск партии к хранению",
+        "operationId": "registerAdmissionCheck",
+        "description": "Партия в статусе on_control; протокол относится к пробе этой партии и имеет итоговый статус. Бэк присваивает check_type=admission, checked_by_id; decision=rejected переводит партию в rejected. Допуск без протокола — 422.",
+        "x-source-flows": [
+          8
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdmissionResult"
+                },
+                "example": {
+                  "storage_check": {
+                    "id": 5001,
+                    "batch_id": 2141,
+                    "check_type": "admission",
+                    "checked_at": "2026-12-02T10:10:00+03:00",
+                    "checked_by_id": 5501,
+                    "test_report_id": 3601,
+                    "conditions_ok": null,
+                    "expiry_ok": null,
+                    "decision": "admitted",
+                    "nonconformity_id": null,
+                    "note": null
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": null,
+                    "department_id": 721,
+                    "status": "on_control"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdmissionCheckCreate"
+              },
+              "example": {
+                "test_report_id": 3601,
+                "checked_at": "2026-12-02T10:10:00+03:00",
+                "decision": "admitted",
+                "note": null
+              }
+            }
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/receipt": {
+      "post": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Учесть поступление партии",
+        "operationId": "registerReceipt",
+        "description": "Требуется проверка admission с decision=admitted. Бэк присваивает op_no, op_type=receipt, employee_id; вычисляет expiry_date = дата поступления + item.shelf_life_days, устанавливает department_id склада и status=in_storage. Количество больше указанного в акте — 422; повторное поступление по акту — 409.",
+        "x-source-flows": [
+          9
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptResult"
+                },
+                "example": {
+                  "stock_operation": {
+                    "id": 6412,
+                    "op_no": "ПП-0412",
+                    "op_type": "receipt",
+                    "op_at": "2026-12-02T10:20:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": null,
+                    "to_location_id": null,
+                    "to_department_id": null,
+                    "transfer_id": 3412,
+                    "order_ref": null,
+                    "employee_id": 5501
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "item": {
+                    "id": 11,
+                    "code": "СР-001",
+                    "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                    "item_type": "raw_material",
+                    "unit": "кг",
+                    "shelf_life_days": 365
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptCreate"
+              },
+              "example": {
+                "transfer_id": 3412,
+                "quantity": 5600,
+                "op_at": "2026-12-02T10:20:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/normative-docs": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить нормативные документы",
+        "operationId": "listNormativeDocs",
+        "description": "Регламенты учёта и технические регламенты (ТР ТС 021/2011, ТР ТС 024/2011), действующие для процесса. Управляющие данные, только чтение.",
+        "x-source-flows": [
+          3,
+          7
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр по виду документа.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NormativeDoc"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 41,
+                    "doc_type": "регламент",
+                    "doc_number": "РГ-СК-01",
+                    "title": "Регламент складского учёта сырья и готовой продукции",
+                    "version": "2",
+                    "status": "active"
+                  },
+                  {
+                    "id": 42,
+                    "doc_type": "технический регламент",
+                    "doc_number": "ТР ТС 021/2011",
+                    "title": "О безопасности пищевой продукции",
+                    "version": null,
+                    "status": "active"
+                  },
+                  {
+                    "id": 43,
+                    "doc_type": "технический регламент",
+                    "doc_number": "ТР ТС 024/2011",
+                    "title": "Технический регламент на масложировую продукцию",
+                    "version": null,
+                    "status": "active"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/me/access": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить права текущего пользователя",
+        "operationId": "getMyAccess",
+        "description": "Учётная запись и роль из токена; интерфейс скрывает недоступные действия, но проверка прав выполняется бэком в каждой операции.",
+        "x-source-flows": [
+          4
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessProfile"
+                },
+                "example": {
+                  "user_account": {
+                    "id": 9501,
+                    "login": "melnikova.on",
+                    "employee_id": 5501,
+                    "role_id": 31,
+                    "is_active": true
+                  },
+                  "user_role": {
+                    "id": 31,
+                    "code": "warehouse_clerk",
+                    "name": "Сотрудник склада",
+                    "permissions": [
+                      "receive_transfer",
+                      "register_admission",
+                      "register_receipt",
+                      "register_placement",
+                      "register_measurement",
+                      "register_relocation",
+                      "register_issue"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "tags": [
+          "2.5.1 · Принять и учесть партии"
+        ],
+        "summary": "Получить номенклатуру",
+        "operationId": "listItems",
+        "description": "Справочник номенклатуры склада: сырьё (косточки) и готовая продукция (масло), единицы и сроки хранения.",
+        "x-source-flows": [
+          1,
+          9,
+          30
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "item_type",
+            "in": "query",
+            "required": false,
+            "description": "raw_material или finished_product.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Item"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 11,
+                    "code": "СР-001",
+                    "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                    "item_type": "raw_material",
+                    "unit": "кг",
+                    "shelf_life_days": 365
+                  },
+                  {
+                    "id": 12,
+                    "code": "ГП-002",
+                    "name": "Масло из виноградных косточек нерафинированное нефасованное (наливом)",
+                    "item_type": "finished_product",
+                    "unit": "кг",
+                    "shelf_life_days": 181
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches": {
+      "get": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Получить партии склада",
+        "operationId": "listBatches",
+        "description": "Партии, доступные пользователю; без фильтра status возвращаются партии на хранении и на контроле.",
+        "x-source-flows": [
+          10,
+          15,
+          22,
+          29
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр по статусу.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "description": "Место хранения с ненулевым остатком.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "batch_no",
+            "in": "query",
+            "required": false,
+            "description": "Поиск по номеру партии.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Batch"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  {
+                    "id": 2142,
+                    "batch_no": "К-26-0142",
+                    "item_id": 11,
+                    "quantity": 3600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  {
+                    "id": 2257,
+                    "batch_no": "М-26-0057",
+                    "item_id": 12,
+                    "quantity": 2400,
+                    "created_at": "2026-12-04T12:00:00+03:00",
+                    "expiry_date": "2027-06-03",
+                    "department_id": 712,
+                    "status": "in_storage"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Получить карточку партии",
+        "operationId": "getBatch",
+        "description": "Партия, номенклатура, остатки по местам хранения, проверки и решение о выпуске (для масла).",
+        "x-source-flows": [
+          10,
+          15,
+          22
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetails"
+                },
+                "example": {
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "item": {
+                    "id": 11,
+                    "code": "СР-001",
+                    "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                    "item_type": "raw_material",
+                    "unit": "кг",
+                    "shelf_life_days": 365
+                  },
+                  "balances": [
+                    {
+                      "batch_id": 2141,
+                      "location_id": 812,
+                      "quantity": 5600
+                    }
+                  ],
+                  "storage_checks": [
+                    {
+                      "id": 5001,
+                      "batch_id": 2141,
+                      "check_type": "admission",
+                      "checked_at": "2026-12-02T10:10:00+03:00",
+                      "checked_by_id": 5501,
+                      "test_report_id": 3601,
+                      "conditions_ok": null,
+                      "expiry_ok": null,
+                      "decision": "admitted",
+                      "nonconformity_id": null,
+                      "note": null
+                    },
+                    {
+                      "id": 5101,
+                      "batch_id": 2141,
+                      "check_type": "storage_control",
+                      "checked_at": "2026-12-05T16:30:00+03:00",
+                      "checked_by_id": 5504,
+                      "test_report_id": null,
+                      "conditions_ok": false,
+                      "expiry_ok": true,
+                      "decision": "fit",
+                      "nonconformity_id": 4519,
+                      "note": "Партия пригодна; переместить в зону Б (Н-26-019)"
+                    }
+                  ],
+                  "batch_release": null
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/storage-norms": {
+      "get": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Получить нормы хранения",
+        "operationId": "listStorageNorms",
+        "description": "Нормативы показателей в точке контроля «хранение» по номенклатуре; используются при выборе места, проверке замеров и оценке партий.",
+        "x-source-flows": [
+          11,
+          18
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageNormEntry"
+                  }
+                },
+                "example": [
+                  {
+                    "indicator_norm": {
+                      "indicator_id": 61,
+                      "control_point_id": 71,
+                      "item_id": 11,
+                      "min_value": 5,
+                      "max_value": 25,
+                      "basis_doc_id": 42
+                    },
+                    "indicator": {
+                      "id": 61,
+                      "code": "TEMP_AIR",
+                      "name": "Температура воздуха",
+                      "unit": "°C"
+                    },
+                    "control_point": {
+                      "id": 71,
+                      "code": "STORAGE",
+                      "name": "Хранение"
+                    }
+                  },
+                  {
+                    "indicator_norm": {
+                      "indicator_id": 62,
+                      "control_point_id": 71,
+                      "item_id": 11,
+                      "min_value": null,
+                      "max_value": 70,
+                      "basis_doc_id": 42
+                    },
+                    "indicator": {
+                      "id": 62,
+                      "code": "RH_AIR",
+                      "name": "Относительная влажность воздуха",
+                      "unit": "%"
+                    },
+                    "control_point": {
+                      "id": 71,
+                      "code": "STORAGE",
+                      "name": "Хранение"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/storage-locations": {
+      "get": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Получить места хранения",
+        "operationId": "listStorageLocations",
+        "description": "Справочник мест хранения ИС (функция F2) с текущим статусом.",
+        "x-source-flows": [
+          12
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "free или occupied.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "description": "Склад.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "location_type",
+            "in": "query",
+            "required": false,
+            "description": "Тип места хранения.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageLocation"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 811,
+                    "code": "СС-А-04",
+                    "name": "Склад сырья, зона А, ячейка 04",
+                    "location_type": "ячейка",
+                    "department_id": 711,
+                    "equipment_id": null,
+                    "capacity": 8000,
+                    "capacity_unit": "кг",
+                    "status": "free"
+                  },
+                  {
+                    "id": 812,
+                    "code": "СС-Б-02",
+                    "name": "Склад сырья, зона Б, ячейка 02",
+                    "location_type": "ячейка",
+                    "department_id": 711,
+                    "equipment_id": null,
+                    "capacity": 8000,
+                    "capacity_unit": "кг",
+                    "status": "occupied"
+                  },
+                  {
+                    "id": 821,
+                    "code": "СГП-Т-04",
+                    "name": "Склад готовой продукции, термостатируемая зона, ёмкость 04",
+                    "location_type": "ёмкость",
+                    "department_id": 712,
+                    "equipment_id": 341,
+                    "capacity": 3000,
+                    "capacity_unit": "кг",
+                    "status": "occupied"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/storage-locations/{location_id}": {
+      "get": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Получить место хранения и его партии",
+        "operationId": "getStorageLocation",
+        "description": "Место хранения, остатки партий и сами партии, размещённые в нём.",
+        "x-source-flows": [
+          12,
+          14,
+          15,
+          32
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageLocationDetails"
+                },
+                "example": {
+                  "storage_location": {
+                    "id": 812,
+                    "code": "СС-Б-02",
+                    "name": "Склад сырья, зона Б, ячейка 02",
+                    "location_type": "ячейка",
+                    "department_id": 711,
+                    "equipment_id": null,
+                    "capacity": 8000,
+                    "capacity_unit": "кг",
+                    "status": "occupied"
+                  },
+                  "balances": [
+                    {
+                      "batch_id": 2141,
+                      "location_id": 812,
+                      "quantity": 5600
+                    }
+                  ],
+                  "batches": [
+                    {
+                      "id": 2141,
+                      "batch_no": "К-26-0141",
+                      "item_id": 11,
+                      "quantity": 5600,
+                      "created_at": "2026-12-01T18:00:00+03:00",
+                      "expiry_date": "2027-12-02",
+                      "department_id": 711,
+                      "status": "in_storage"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/placements": {
+      "post": {
+        "tags": [
+          "2.5.2 · Разместить партии"
+        ],
+        "summary": "Разместить партию в месте хранения",
+        "operationId": "registerPlacement",
+        "description": "Партия in_storage с неразмещённым остатком; место соответствует номенклатуре и вместимости. Бэк присваивает op_no, op_type=placement, employee_id и пересчитывает status места (occupied). Превышение неразмещённого остатка или вместимости — 422.",
+        "x-source-flows": [
+          12,
+          13,
+          14
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementResult"
+                },
+                "example": {
+                  "stock_operation": {
+                    "id": 6413,
+                    "op_no": "РЗМ-0412",
+                    "op_type": "placement",
+                    "op_at": "2026-12-02T10:40:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": null,
+                    "to_location_id": 811,
+                    "to_department_id": null,
+                    "transfer_id": null,
+                    "order_ref": null,
+                    "employee_id": 5501
+                  },
+                  "storage_location": {
+                    "id": 811,
+                    "code": "СС-А-04",
+                    "name": "Склад сырья, зона А, ячейка 04",
+                    "location_type": "ячейка",
+                    "department_id": 711,
+                    "equipment_id": null,
+                    "capacity": 8000,
+                    "capacity_unit": "кг",
+                    "status": "occupied"
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementCreate"
+              },
+              "example": {
+                "to_location_id": 811,
+                "quantity": 5600,
+                "op_at": "2026-12-02T10:40:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indicators": {
+      "get": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Получить показатели условий хранения",
+        "operationId": "listIndicators",
+        "description": "Справочник показателей (температура, относительная влажность) с единицами.",
+        "x-source-flows": [
+          16
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Indicator"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 61,
+                    "code": "TEMP_AIR",
+                    "name": "Температура воздуха",
+                    "unit": "°C"
+                  },
+                  {
+                    "id": 62,
+                    "code": "RH_AIR",
+                    "name": "Относительная влажность воздуха",
+                    "unit": "%"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/storage-locations/{location_id}/measurements": {
+      "get": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Получить журнал замеров места хранения",
+        "operationId": "listLocationMeasurements",
+        "description": "Замеры и результаты проверки норм за период (журнал ХР-4).",
+        "x-source-flows": [
+          17,
+          19
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Measurement"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 4028,
+                    "indicator_id": 62,
+                    "measured_at": "2026-12-05T16:00:00+03:00",
+                    "value_num": 78,
+                    "location_id": 811,
+                    "measured_by_id": 5501,
+                    "is_compliant": false,
+                    "note": "Включён осушитель; сообщено технологу"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Зарегистрировать замер условий хранения",
+        "operationId": "registerStorageMeasurement",
+        "description": "Бэк подбирает норматив по показателю, точке контроля и номенклатуре партий в месте хранения, вычисляет is_compliant. При нарушении создаёт nonconformity (source=storage, status=signal) — сигнал для П3. measured_at не позже текущего времени.",
+        "x-source-flows": [
+          16,
+          17,
+          19,
+          21
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "location_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementResult"
+                },
+                "example": {
+                  "measurement": {
+                    "id": 4028,
+                    "indicator_id": 62,
+                    "measured_at": "2026-12-05T16:00:00+03:00",
+                    "value_num": 78,
+                    "location_id": 811,
+                    "measured_by_id": 5501,
+                    "is_compliant": false,
+                    "note": "Включён осушитель; сообщено технологу"
+                  },
+                  "nonconformity": {
+                    "id": 4519,
+                    "nc_no": "Н-26-019",
+                    "detected_at": "2026-12-05T16:00:00+03:00",
+                    "detected_by_id": 5501,
+                    "source": "storage",
+                    "measurement_id": 4028,
+                    "description": "Относительная влажность 78 % при норме не более 70 % (СС-А-04)",
+                    "status": "signal"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageMeasurementCreate"
+              },
+              "example": {
+                "indicator_id": 62,
+                "control_point_id": 71,
+                "measured_at": "2026-12-05T16:00:00+03:00",
+                "value_num": 78,
+                "note": "Включён осушитель; сообщено технологу"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/storage-checks": {
+      "get": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Получить проверки партии",
+        "operationId": "listStorageChecks",
+        "description": "Проверки допуска и контроля хранения партии в хронологическом порядке.",
+        "x-source-flows": [
+          20,
+          22
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "check_type",
+            "in": "query",
+            "required": false,
+            "description": "admission или storage_control.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StorageCheck"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 5001,
+                    "batch_id": 2141,
+                    "check_type": "admission",
+                    "checked_at": "2026-12-02T10:10:00+03:00",
+                    "checked_by_id": 5501,
+                    "test_report_id": 3601,
+                    "conditions_ok": null,
+                    "expiry_ok": null,
+                    "decision": "admitted",
+                    "nonconformity_id": null,
+                    "note": null
+                  },
+                  {
+                    "id": 5101,
+                    "batch_id": 2141,
+                    "check_type": "storage_control",
+                    "checked_at": "2026-12-05T16:30:00+03:00",
+                    "checked_by_id": 5504,
+                    "test_report_id": null,
+                    "conditions_ok": false,
+                    "expiry_ok": true,
+                    "decision": "fit",
+                    "nonconformity_id": 4519,
+                    "note": "Партия пригодна; переместить в зону Б (Н-26-019)"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Оценить состояние партии",
+        "operationId": "registerStorageCheck",
+        "description": "Технолог фиксирует решение по партии. Бэк вычисляет conditions_ok по замерам места хранения и expiry_ok по expiry_date, присваивает check_type=storage_control. decision=hold переводит партию в on_hold, unfit — в unfit; при нарушении связывает проверку с nonconformity.",
+        "x-source-flows": [
+          18,
+          19,
+          20,
+          21
+        ],
+        "x-roles": [
+          "Технолог"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCheckResult"
+                },
+                "example": {
+                  "storage_check": {
+                    "id": 5101,
+                    "batch_id": 2141,
+                    "check_type": "storage_control",
+                    "checked_at": "2026-12-05T16:30:00+03:00",
+                    "checked_by_id": 5504,
+                    "test_report_id": null,
+                    "conditions_ok": false,
+                    "expiry_ok": true,
+                    "decision": "fit",
+                    "nonconformity_id": 4519,
+                    "note": "Партия пригодна; переместить в зону Б (Н-26-019)"
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "nonconformity": {
+                    "id": 4519,
+                    "nc_no": "Н-26-019",
+                    "detected_at": "2026-12-05T16:00:00+03:00",
+                    "detected_by_id": 5501,
+                    "source": "storage",
+                    "measurement_id": 4028,
+                    "description": "Относительная влажность 78 % при норме не более 70 % (СС-А-04)",
+                    "status": "signal"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageCheckCreate"
+              },
+              "example": {
+                "checked_at": "2026-12-05T16:30:00+03:00",
+                "decision": "fit",
+                "note": "Партия пригодна; переместить в зону Б (Н-26-019)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/nonconformities": {
+      "get": {
+        "tags": [
+          "2.5.3 · Контролировать хранение"
+        ],
+        "summary": "Получить сигналы о нарушениях норм хранения для П3",
+        "operationId": "listStorageNonconformities",
+        "description": "Несоответствия с source=storage. Решение по несоответствию и снятие удержания выполняет П3.",
+        "x-source-flows": [
+          21
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр по статусу.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Nonconformity"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 4519,
+                    "nc_no": "Н-26-019",
+                    "detected_at": "2026-12-05T16:00:00+03:00",
+                    "detected_by_id": 5501,
+                    "source": "storage",
+                    "measurement_id": 4028,
+                    "description": "Относительная влажность 78 % при норме не более 70 % (СС-А-04)",
+                    "status": "signal"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/departments": {
+      "get": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Получить подразделения",
+        "operationId": "listDepartments",
+        "description": "Дополнительный read-only контракт общего справочника подразделений: склады, производственные участки, отгрузка.",
+        "x-source-flows": [
+          23
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Department"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 711,
+                    "code": "СС",
+                    "name": "Склад сырья № 1"
+                  },
+                  {
+                    "id": 712,
+                    "code": "СГП",
+                    "name": "Склад готовой продукции"
+                  },
+                  {
+                    "id": 721,
+                    "code": "УПК",
+                    "name": "Участок подготовки косточек"
+                  },
+                  {
+                    "id": 722,
+                    "code": "УОМ",
+                    "name": "Участок отжима масла"
+                  },
+                  {
+                    "id": 731,
+                    "code": "ОТГ",
+                    "name": "Участок отгрузки (процесс 2.7)"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/release-decision": {
+      "get": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Получить решение о выпуске партии",
+        "operationId": "getBatchRelease",
+        "description": "Последнее решение ОТК (П3) по партии масла. Только чтение; 404, если решения нет.",
+        "x-source-flows": [
+          24
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRelease"
+                },
+                "example": {
+                  "id": 7057,
+                  "batch_id": 2257,
+                  "decision": "release",
+                  "decided_at": "2026-12-04T15:00:00+03:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/movement-readiness": {
+      "get": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Проверить допуск партии к операциям",
+        "operationId": "getMovementReadiness",
+        "description": "Бэк проверяет статус партии, последнюю проверку (не hold/unfit), срок годности и для масла — batch_release.decision=release; возвращает остатки по местам и разрешённые операции.",
+        "x-source-flows": [
+          22,
+          24,
+          25
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementReadiness"
+                },
+                "example": {
+                  "batch": {
+                    "id": 2142,
+                    "batch_no": "К-26-0142",
+                    "item_id": 11,
+                    "quantity": 3600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "last_storage_check": null,
+                  "batch_release": null,
+                  "balances": [
+                    {
+                      "batch_id": 2142,
+                      "location_id": 813,
+                      "quantity": 3600
+                    }
+                  ],
+                  "allowed_operations": [
+                    "relocation",
+                    "issue"
+                  ],
+                  "reasons": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/relocations": {
+      "post": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Переместить партию",
+        "operationId": "registerRelocation",
+        "description": "Перемещение между местами хранения по заданию order_ref. Количество не больше остатка в from_location_id; партия допущена к операциям. Бэк присваивает op_no, op_type=relocation, employee_id, пересчитывает статусы мест и пишет audit_log.",
+        "x-source-flows": [
+          23,
+          25,
+          27,
+          28
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockOperationResult"
+                },
+                "example": {
+                  "stock_operation": {
+                    "id": 6527,
+                    "op_no": "ПРМ-0127",
+                    "op_type": "relocation",
+                    "op_at": "2026-12-05T17:40:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": 811,
+                    "to_location_id": 812,
+                    "to_department_id": null,
+                    "transfer_id": null,
+                    "order_ref": "ЗД-0091",
+                    "employee_id": 5501
+                  },
+                  "batch": {
+                    "id": 2141,
+                    "batch_no": "К-26-0141",
+                    "item_id": 11,
+                    "quantity": 5600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "storage_locations": [
+                    {
+                      "id": 811,
+                      "code": "СС-А-04",
+                      "name": "Склад сырья, зона А, ячейка 04",
+                      "location_type": "ячейка",
+                      "department_id": 711,
+                      "equipment_id": null,
+                      "capacity": 8000,
+                      "capacity_unit": "кг",
+                      "status": "free"
+                    },
+                    {
+                      "id": 812,
+                      "code": "СС-Б-02",
+                      "name": "Склад сырья, зона Б, ячейка 02",
+                      "location_type": "ячейка",
+                      "department_id": 711,
+                      "equipment_id": null,
+                      "capacity": 8000,
+                      "capacity_unit": "кг",
+                      "status": "occupied"
+                    }
+                  ],
+                  "audit_log": {
+                    "id": 99127,
+                    "logged_at": "2026-12-05T17:40:05+03:00",
+                    "user_id": 9501,
+                    "object_type": "stock_operation",
+                    "object_id": 6527,
+                    "action": "create",
+                    "changes": {
+                      "op_type": "relocation",
+                      "from_location_id": 811,
+                      "to_location_id": 812,
+                      "quantity": 5600
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelocationCreate"
+              },
+              "example": {
+                "order_ref": "ЗД-0091",
+                "from_location_id": 811,
+                "to_location_id": 812,
+                "quantity": 5600,
+                "op_at": "2026-12-05T17:40:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/batches/{batch_id}/issues": {
+      "post": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Выдать партию со склада",
+        "operationId": "registerIssue",
+        "description": "Выдача на производство или на отгрузку (2.7) по заданию order_ref. Масло — только при решении «разрешить выпуск». Количество не больше остатка; при нулевом остатке бэк устанавливает партии status=issued («выдана со склада»).",
+        "x-source-flows": [
+          23,
+          25,
+          26,
+          27,
+          28
+        ],
+        "x-roles": [
+          "Сотрудник склада"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockOperationResult"
+                },
+                "example": {
+                  "stock_operation": {
+                    "id": 6633,
+                    "op_no": "ВП-0233",
+                    "op_type": "issue",
+                    "op_at": "2026-12-08T09:30:00+03:00",
+                    "batch_id": 2142,
+                    "quantity": 1200,
+                    "from_location_id": 813,
+                    "to_location_id": null,
+                    "to_department_id": 722,
+                    "transfer_id": null,
+                    "order_ref": "ЗД-0092",
+                    "employee_id": 5501
+                  },
+                  "batch": {
+                    "id": 2142,
+                    "batch_no": "К-26-0142",
+                    "item_id": 11,
+                    "quantity": 3600,
+                    "created_at": "2026-12-01T18:00:00+03:00",
+                    "expiry_date": "2027-12-02",
+                    "department_id": 711,
+                    "status": "in_storage"
+                  },
+                  "storage_locations": [
+                    {
+                      "id": 813,
+                      "code": "СС-Б-03",
+                      "name": "Склад сырья, зона Б, ячейка 03",
+                      "location_type": "ячейка",
+                      "department_id": 711,
+                      "equipment_id": null,
+                      "capacity": 8000,
+                      "capacity_unit": "кг",
+                      "status": "occupied"
+                    }
+                  ],
+                  "audit_log": {
+                    "id": 99233,
+                    "logged_at": "2026-12-08T09:30:04+03:00",
+                    "user_id": 9501,
+                    "object_type": "stock_operation",
+                    "object_id": 6633,
+                    "action": "create",
+                    "changes": {
+                      "op_type": "issue",
+                      "from_location_id": 813,
+                      "to_department_id": 722,
+                      "quantity": 1200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueCreate"
+              },
+              "example": {
+                "order_ref": "ЗД-0092",
+                "from_location_id": 813,
+                "to_department_id": 722,
+                "quantity": 1200,
+                "op_at": "2026-12-08T09:30:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stock-operations": {
+      "get": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Получить складские операции",
+        "operationId": "listStockOperations",
+        "description": "Журнал складских операций с фильтрами; основа для истории движения и остатков.",
+        "x-source-flows": [
+          27,
+          28,
+          29,
+          31
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "op_type",
+            "in": "query",
+            "required": false,
+            "description": "receipt, placement, relocation или issue.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "description": "Партия.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "description": "Место хранения (откуда или куда).",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockOperation"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 6412,
+                    "op_no": "ПП-0412",
+                    "op_type": "receipt",
+                    "op_at": "2026-12-02T10:20:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": null,
+                    "to_location_id": null,
+                    "to_department_id": null,
+                    "transfer_id": 3412,
+                    "order_ref": null,
+                    "employee_id": 5501
+                  },
+                  {
+                    "id": 6413,
+                    "op_no": "РЗМ-0412",
+                    "op_type": "placement",
+                    "op_at": "2026-12-02T10:40:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": null,
+                    "to_location_id": 811,
+                    "to_department_id": null,
+                    "transfer_id": null,
+                    "order_ref": null,
+                    "employee_id": 5501
+                  },
+                  {
+                    "id": 6527,
+                    "op_no": "ПРМ-0127",
+                    "op_type": "relocation",
+                    "op_at": "2026-12-05T17:40:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": 811,
+                    "to_location_id": 812,
+                    "to_department_id": null,
+                    "transfer_id": null,
+                    "order_ref": "ЗД-0091",
+                    "employee_id": 5501
+                  },
+                  {
+                    "id": 6633,
+                    "op_no": "ВП-0233",
+                    "op_type": "issue",
+                    "op_at": "2026-12-08T09:30:00+03:00",
+                    "batch_id": 2142,
+                    "quantity": 1200,
+                    "from_location_id": 813,
+                    "to_location_id": null,
+                    "to_department_id": 722,
+                    "transfer_id": null,
+                    "order_ref": "ЗД-0092",
+                    "employee_id": 5501
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/stock-operations/{operation_id}": {
+      "get": {
+        "tags": [
+          "2.5.4 · Переместить и выдать партии"
+        ],
+        "summary": "Получить складскую операцию и журнал изменений",
+        "operationId": "getStockOperation",
+        "description": "Операция и связанные записи audit_log.",
+        "x-source-flows": [
+          28
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Сотрудник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockOperationDetails"
+                },
+                "example": {
+                  "stock_operation": {
+                    "id": 6527,
+                    "op_no": "ПРМ-0127",
+                    "op_type": "relocation",
+                    "op_at": "2026-12-05T17:40:00+03:00",
+                    "batch_id": 2141,
+                    "quantity": 5600,
+                    "from_location_id": 811,
+                    "to_location_id": 812,
+                    "to_department_id": null,
+                    "transfer_id": null,
+                    "order_ref": "ЗД-0091",
+                    "employee_id": 5501
+                  },
+                  "audit_log": [
+                    {
+                      "id": 99127,
+                      "logged_at": "2026-12-05T17:40:05+03:00",
+                      "user_id": 9501,
+                      "object_type": "stock_operation",
+                      "object_id": 6527,
+                      "action": "create",
+                      "changes": {
+                        "op_type": "relocation",
+                        "from_location_id": 811,
+                        "to_location_id": 812,
+                        "quantity": 5600
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/reports/stock-balances": {
+      "get": {
+        "tags": [
+          "2.5.5 · Обобщить складской учёт"
+        ],
+        "summary": "Сформировать отчёт о складских остатках",
+        "operationId": "getStockBalances",
+        "description": "Остатки партий по местам хранения на дату as_of, рассчитанные по складским операциям (форма ХР-5).",
+        "x-source-flows": [
+          30,
+          32,
+          34
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "description": "Дата «по состоянию на».",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "description": "Склад.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockBalanceReport"
+                },
+                "example": {
+                  "as_of": "2026-12-11",
+                  "rows": [
+                    {
+                      "batch": {
+                        "id": 2141,
+                        "batch_no": "К-26-0141",
+                        "item_id": 11,
+                        "quantity": 5600,
+                        "created_at": "2026-12-01T18:00:00+03:00",
+                        "expiry_date": "2027-12-02",
+                        "department_id": 711,
+                        "status": "in_storage"
+                      },
+                      "item": {
+                        "id": 11,
+                        "code": "СР-001",
+                        "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                        "item_type": "raw_material",
+                        "unit": "кг",
+                        "shelf_life_days": 365
+                      },
+                      "storage_location": {
+                        "id": 812,
+                        "code": "СС-Б-02",
+                        "name": "Склад сырья, зона Б, ячейка 02",
+                        "location_type": "ячейка",
+                        "department_id": 711,
+                        "equipment_id": null,
+                        "capacity": 8000,
+                        "capacity_unit": "кг",
+                        "status": "occupied"
+                      },
+                      "quantity": 5600,
+                      "days_left": 356
+                    },
+                    {
+                      "batch": {
+                        "id": 2142,
+                        "batch_no": "К-26-0142",
+                        "item_id": 11,
+                        "quantity": 3600,
+                        "created_at": "2026-12-01T18:00:00+03:00",
+                        "expiry_date": "2027-12-02",
+                        "department_id": 711,
+                        "status": "in_storage"
+                      },
+                      "item": {
+                        "id": 11,
+                        "code": "СР-001",
+                        "name": "Косточки виноградные подготовленные (очищенные, высушенные)",
+                        "item_type": "raw_material",
+                        "unit": "кг",
+                        "shelf_life_days": 365
+                      },
+                      "storage_location": {
+                        "id": 813,
+                        "code": "СС-Б-03",
+                        "name": "Склад сырья, зона Б, ячейка 03",
+                        "location_type": "ячейка",
+                        "department_id": 711,
+                        "equipment_id": null,
+                        "capacity": 8000,
+                        "capacity_unit": "кг",
+                        "status": "occupied"
+                      },
+                      "quantity": 2400,
+                      "days_left": 356
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/reports/batch-movements": {
+      "get": {
+        "tags": [
+          "2.5.5 · Обобщить складской учёт"
+        ],
+        "summary": "Сформировать отчёт о движении партий",
+        "operationId": "getBatchMovements",
+        "description": "Остаток на начало, операции и остаток на конец по каждой партии за период (форма ХР-6).",
+        "x-source-flows": [
+          29,
+          31,
+          34
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "description": "Партия.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchMovementReport"
+                },
+                "example": {
+                  "date_from": "2026-12-01",
+                  "date_to": "2026-12-11",
+                  "batches": [
+                    {
+                      "batch": {
+                        "id": 2141,
+                        "batch_no": "К-26-0141",
+                        "item_id": 11,
+                        "quantity": 5600,
+                        "created_at": "2026-12-01T18:00:00+03:00",
+                        "expiry_date": "2027-12-02",
+                        "department_id": 711,
+                        "status": "in_storage"
+                      },
+                      "opening_balance": 0,
+                      "operations": [
+                        {
+                          "id": 6412,
+                          "op_no": "ПП-0412",
+                          "op_type": "receipt",
+                          "op_at": "2026-12-02T10:20:00+03:00",
+                          "batch_id": 2141,
+                          "quantity": 5600,
+                          "from_location_id": null,
+                          "to_location_id": null,
+                          "to_department_id": null,
+                          "transfer_id": 3412,
+                          "order_ref": null,
+                          "employee_id": 5501
+                        },
+                        {
+                          "id": 6413,
+                          "op_no": "РЗМ-0412",
+                          "op_type": "placement",
+                          "op_at": "2026-12-02T10:40:00+03:00",
+                          "batch_id": 2141,
+                          "quantity": 5600,
+                          "from_location_id": null,
+                          "to_location_id": 811,
+                          "to_department_id": null,
+                          "transfer_id": null,
+                          "order_ref": null,
+                          "employee_id": 5501
+                        },
+                        {
+                          "id": 6527,
+                          "op_no": "ПРМ-0127",
+                          "op_type": "relocation",
+                          "op_at": "2026-12-05T17:40:00+03:00",
+                          "batch_id": 2141,
+                          "quantity": 5600,
+                          "from_location_id": 811,
+                          "to_location_id": 812,
+                          "to_department_id": null,
+                          "transfer_id": null,
+                          "order_ref": "ЗД-0091",
+                          "employee_id": 5501
+                        }
+                      ],
+                      "closing_balance": 5600
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/reports/storage-summary": {
+      "get": {
+        "tags": [
+          "2.5.5 · Обобщить складской учёт"
+        ],
+        "summary": "Сформировать сводку остатков, движения и хранения",
+        "operationId": "getStorageSummary",
+        "description": "Итоги операций по видам, решений проверок и замеров за период.",
+        "x-source-flows": [
+          33,
+          34
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "description": "Склад.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSummary"
+                },
+                "example": {
+                  "date_from": "2026-12-01",
+                  "date_to": "2026-12-11",
+                  "operations": [
+                    {
+                      "op_type": "receipt",
+                      "count": 4,
+                      "quantity": 12500
+                    },
+                    {
+                      "op_type": "issue",
+                      "count": 2,
+                      "quantity": 5200
+                    }
+                  ],
+                  "checks": [
+                    {
+                      "decision": "admitted",
+                      "count": 4
+                    },
+                    {
+                      "decision": "fit",
+                      "count": 2
+                    }
+                  ],
+                  "measurements_total": 38,
+                  "measurements_non_compliant": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/reports/storage-violations": {
+      "get": {
+        "tags": [
+          "2.5.5 · Обобщить складской учёт"
+        ],
+        "summary": "Сформировать отчёт о нарушениях норм хранения",
+        "operationId": "getStorageViolations",
+        "description": "Нарушения условий хранения и случаи истечения срока годности за период с затронутыми партиями и решениями (форма ХР-7).",
+        "x-source-flows": [
+          21,
+          33,
+          34
+        ],
+        "x-roles": [
+          "Начальник склада",
+          "Технолог",
+          "Руководитель производства"
+        ],
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "description": "Начало периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "description": "Конец периода (включительно).",
+            "schema": {
+              "type": "string",
+              "description": "Дата (предложение формата).",
+              "format": "date"
+            }
+          },
+          {
+            "name": "department_id",
+            "in": "query",
+            "required": false,
+            "description": "Склад.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageViolationReport"
+                },
+                "example": {
+                  "date_from": "2026-12-01",
+                  "date_to": "2026-12-11",
+                  "entries": [
+                    {
+                      "nonconformity": {
+                        "id": 4519,
+                        "nc_no": "Н-26-019",
+                        "detected_at": "2026-12-05T16:00:00+03:00",
+                        "detected_by_id": 5501,
+                        "source": "storage",
+                        "measurement_id": 4028,
+                        "description": "Относительная влажность 78 % при норме не более 70 % (СС-А-04)",
+                        "status": "signal"
+                      },
+                      "measurement": {
+                        "id": 4028,
+                        "indicator_id": 62,
+                        "measured_at": "2026-12-05T16:00:00+03:00",
+                        "value_num": 78,
+                        "location_id": 811,
+                        "measured_by_id": 5501,
+                        "is_compliant": false,
+                        "note": "Включён осушитель; сообщено технологу"
+                      },
+                      "storage_location": {
+                        "id": 811,
+                        "code": "СС-А-04",
+                        "name": "Склад сырья, зона А, ячейка 04",
+                        "location_type": "ячейка",
+                        "department_id": 711,
+                        "equipment_id": null,
+                        "capacity": 8000,
+                        "capacity_unit": "кг",
+                        "status": "free"
+                      },
+                      "batches": [
+                        {
+                          "id": 2141,
+                          "batch_no": "К-26-0141",
+                          "item_id": 11,
+                          "quantity": 5600,
+                          "created_at": "2026-12-01T18:00:00+03:00",
+                          "expiry_date": "2027-12-02",
+                          "department_id": 711,
+                          "status": "in_storage"
+                        },
+                        {
+                          "id": 2142,
+                          "batch_no": "К-26-0142",
+                          "item_id": 11,
+                          "quantity": 3600,
+                          "created_at": "2026-12-01T18:00:00+03:00",
+                          "expiry_date": "2027-12-02",
+                          "department_id": 711,
+                          "status": "in_storage"
+                        }
+                      ],
+                      "storage_check": {
+                        "id": 5101,
+                        "batch_id": 2141,
+                        "check_type": "storage_control",
+                        "checked_at": "2026-12-05T16:30:00+03:00",
+                        "checked_by_id": 5504,
+                        "test_report_id": null,
+                        "conditions_ok": false,
+                        "expiry_ok": true,
+                        "decision": "fit",
+                        "nonconformity_id": 4519,
+                        "note": "Партия пригодна; переместить в зону Б (Н-26-019)"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Предложенный токен доступа; получение токена — внешний сервис авторизации."
+      }
+    },
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "description": "item — Номенклатура; срок хранения shelf_life_days используется для расчёта expiry_date.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string",
+            "description": "raw_material — сырьё (косточки виноградные), finished_product — готовая продукция (масло).",
+            "enum": [
+              "raw_material",
+              "finished_product"
+            ]
+          },
+          "unit": {
+            "type": "string"
+          },
+          "shelf_life_days": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "item_type",
+          "unit",
+          "shelf_life_days"
+        ]
+      },
+      "Batch": {
+        "type": "object",
+        "description": "batch — Партия; единица количества определяется по item_id. Идентификатор партии не меняется при перемещении.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "batch_no": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "expiry_date": {
+            "type": "string",
+            "description": "«Годен до» = дата поступления + item.shelf_life_days; вычисляет бэк при поступлении.",
+            "format": "date",
+            "nullable": true
+          },
+          "department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "transferred / on_control / rejected / in_storage / on_hold / unfit / issued — предлагаемые значения; соответствуют бизнес-состояниям: передана, на контроле, не допущена, на хранении, удержана до решения ОКК, непригодна, выдана со склада."
+          }
+        },
+        "required": [
+          "id",
+          "batch_no",
+          "item_id",
+          "quantity",
+          "created_at",
+          "expiry_date",
+          "department_id",
+          "status"
+        ]
+      },
+      "BatchTransfer": {
+        "type": "object",
+        "description": "batch_transfer — Акт передачи партии (входящий документ смежного процесса).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "act_no": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "from_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "transferred_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "transferred_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "received_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "act_no",
+          "batch_id",
+          "quantity",
+          "from_department_id",
+          "to_department_id",
+          "transferred_at",
+          "transferred_by_id",
+          "received_by_id",
+          "received_at"
+        ]
+      },
+      "BatchLink": {
+        "type": "object",
+        "description": "batch_link — Связь партий (прослеживаемость): выжимка П1 → косточки, косточки → масло.",
+        "additionalProperties": false,
+        "properties": {
+          "source_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "result_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "source_batch_id",
+          "result_batch_id"
+        ]
+      },
+      "NormativeDoc": {
+        "type": "object",
+        "description": "normative_doc — Нормативный документ (регламент учёта, ТР ТС 021/2011, ТР ТС 024/2011).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "doc_number": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "doc_number",
+          "title",
+          "version",
+          "status"
+        ]
+      },
+      "UserAccount": {
+        "type": "object",
+        "description": "user_account — Учётная запись пользователя.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "login": {
+            "type": "string"
+          },
+          "employee_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "role_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "login",
+          "employee_id",
+          "role_id",
+          "is_active"
+        ]
+      },
+      "UserRole": {
+        "type": "object",
+        "description": "user_role — Роль пользователя; permissions — коды разрешённых операций (проектное решение).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "permissions"
+        ]
+      },
+      "Sample": {
+        "type": "object",
+        "description": "sample — Проба (данные П3, только чтение).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sample_no": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "sample_no",
+          "batch_id"
+        ]
+      },
+      "TestReport": {
+        "type": "object",
+        "description": "test_report — Протокол испытаний лаборатории (П3, только чтение).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "report_no": {
+            "type": "string"
+          },
+          "sample_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "report_type": {
+            "type": "string"
+          },
+          "tested_on": {
+            "type": "string",
+            "description": "Дата испытания (предложение формата).",
+            "format": "date"
+          },
+          "conclusion": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "report_no",
+          "sample_id",
+          "report_type",
+          "tested_on",
+          "conclusion",
+          "status"
+        ]
+      },
+      "StorageCheck": {
+        "type": "object",
+        "description": "storage_check — Проверка партии на складе. Для admission заполняется test_report_id; для storage_control — conditions_ok и expiry_ok (вычисляет бэк).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "check_type": {
+            "type": "string",
+            "description": "admission — допуск к хранению, storage_control — контроль хранения.",
+            "enum": [
+              "admission",
+              "storage_control"
+            ]
+          },
+          "checked_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "checked_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "test_report_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "conditions_ok": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "expiry_ok": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "decision": {
+            "type": "string",
+            "description": "admitted / rejected — допущена / не допущена (admission); fit / hold / unfit — пригодна / удержать до решения ОКК / непригодна (storage_control).",
+            "enum": [
+              "admitted",
+              "rejected",
+              "fit",
+              "hold",
+              "unfit"
+            ]
+          },
+          "nonconformity_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "check_type",
+          "checked_at",
+          "checked_by_id",
+          "test_report_id",
+          "conditions_ok",
+          "expiry_ok",
+          "decision",
+          "nonconformity_id",
+          "note"
+        ]
+      },
+      "StockOperation": {
+        "type": "object",
+        "description": "stock_operation — Складская операция. Остаток партии в месте хранения считается по операциям; отдельного объекта «задание» нет — номер задания хранится в order_ref.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "op_no": {
+            "type": "string"
+          },
+          "op_type": {
+            "type": "string",
+            "description": "receipt — поступление, placement — размещение, relocation — перемещение, issue — выдача.",
+            "enum": [
+              "receipt",
+              "placement",
+              "relocation",
+              "issue"
+            ]
+          },
+          "op_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "from_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "to_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "to_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "transfer_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "order_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "employee_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "op_no",
+          "op_type",
+          "op_at",
+          "batch_id",
+          "quantity",
+          "from_location_id",
+          "to_location_id",
+          "to_department_id",
+          "transfer_id",
+          "order_ref",
+          "employee_id"
+        ]
+      },
+      "StorageLocation": {
+        "type": "object",
+        "description": "storage_location — Место хранения (справочник ИС, функция F2). Код вида «склад – зона – ячейка».",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "location_type": {
+            "type": "string"
+          },
+          "department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "capacity": {
+            "type": "number",
+            "description": "Вместимость в единице capacity_unit.",
+            "minimum": 0
+          },
+          "capacity_unit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "free — свободно, occupied — занято; статус пересчитывает бэк по остаткам.",
+            "enum": [
+              "free",
+              "occupied"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "location_type",
+          "department_id",
+          "equipment_id",
+          "capacity",
+          "capacity_unit",
+          "status"
+        ]
+      },
+      "Indicator": {
+        "type": "object",
+        "description": "indicator — Показатель (температура, относительная влажность).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "unit"
+        ]
+      },
+      "ControlPoint": {
+        "type": "object",
+        "description": "control_point — Точка контроля; для процесса используется точка «хранение».",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "IndicatorNorm": {
+        "type": "object",
+        "description": "indicator_norm — Норматив показателя; null в границе означает отсутствие ограничения.",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "min_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "basis_doc_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "indicator_id",
+          "control_point_id",
+          "item_id",
+          "min_value",
+          "max_value",
+          "basis_doc_id"
+        ]
+      },
+      "Measurement": {
+        "type": "object",
+        "description": "measurement — Замер условий хранения; соответствие вычисляет бэк, null при отсутствии однозначного норматива.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "value_num": {
+            "type": "number"
+          },
+          "location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "is_compliant": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "indicator_id",
+          "measured_at",
+          "value_num",
+          "location_id",
+          "measured_by_id",
+          "is_compliant",
+          "note"
+        ]
+      },
+      "Nonconformity": {
+        "type": "object",
+        "description": "nonconformity — Несоответствие (нарушение норм хранения). Создаётся бэком со status=signal; дальнейшие состояния и решение определяет П3.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "nc_no": {
+            "type": "string"
+          },
+          "detected_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "detected_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "source": {
+            "type": "string",
+            "description": "storage — склад.",
+            "enum": [
+              "storage"
+            ]
+          },
+          "measurement_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nc_no",
+          "detected_at",
+          "detected_by_id",
+          "source",
+          "measurement_id",
+          "description",
+          "status"
+        ]
+      },
+      "BatchRelease": {
+        "type": "object",
+        "description": "batch_release — Решение о выпуске партии (ОТК, П3; только чтение). Масло выдаётся только при decision=release.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "decision": {
+            "type": "string",
+            "description": "release — разрешить выпуск, hold — удержать.",
+            "enum": [
+              "release",
+              "hold"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "decision",
+          "decided_at"
+        ]
+      },
+      "Department": {
+        "type": "object",
+        "description": "department — Подразделение.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "AuditLog": {
+        "type": "object",
+        "description": "audit_log — Запись журнала изменений; формируется бэком, только чтение.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "logged_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "object_type": {
+            "type": "string"
+          },
+          "object_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "action": {
+            "type": "string",
+            "description": "Действие пользователя.",
+            "enum": [
+              "create",
+              "update"
+            ]
+          },
+          "changes": {
+            "type": "object",
+            "description": "Изменённые атрибуты: имя → новое значение.",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "logged_at",
+          "user_id",
+          "object_type",
+          "object_id",
+          "action",
+          "changes"
+        ]
+      },
+      "BatchBalance": {
+        "type": "object",
+        "description": "Остаток партии в месте хранения; вычисляется по складским операциям, техническое дополнение API.",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "batch_id",
+          "location_id",
+          "quantity"
+        ]
+      },
+      "IncomingTransferDetails": {
+        "type": "object",
+        "description": "IncomingTransferDetails",
+        "additionalProperties": false,
+        "properties": {
+          "batch_transfer": {
+            "$ref": "#/components/schemas/BatchTransfer"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "batch_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchLink"
+            }
+          }
+        },
+        "required": [
+          "batch_transfer",
+          "batch",
+          "item",
+          "batch_links"
+        ]
+      },
+      "TransferReceive": {
+        "type": "object",
+        "description": "received_by_id определяется из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "received_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "received_at"
+        ]
+      },
+      "AccessProfile": {
+        "type": "object",
+        "description": "AccessProfile",
+        "additionalProperties": false,
+        "properties": {
+          "user_account": {
+            "$ref": "#/components/schemas/UserAccount"
+          },
+          "user_role": {
+            "$ref": "#/components/schemas/UserRole"
+          }
+        },
+        "required": [
+          "user_account",
+          "user_role"
+        ]
+      },
+      "BatchTestReport": {
+        "type": "object",
+        "description": "BatchTestReport",
+        "additionalProperties": false,
+        "properties": {
+          "test_report": {
+            "$ref": "#/components/schemas/TestReport"
+          },
+          "sample": {
+            "$ref": "#/components/schemas/Sample"
+          }
+        },
+        "required": [
+          "test_report",
+          "sample"
+        ]
+      },
+      "AdmissionCheckCreate": {
+        "type": "object",
+        "description": "checked_by_id определяется из токена; check_type=admission устанавливает бэк.",
+        "additionalProperties": false,
+        "properties": {
+          "test_report_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "checked_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "string",
+            "description": "admitted — допущена, rejected — не допущена.",
+            "enum": [
+              "admitted",
+              "rejected"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "test_report_id",
+          "checked_at",
+          "decision"
+        ]
+      },
+      "AdmissionResult": {
+        "type": "object",
+        "description": "AdmissionResult",
+        "additionalProperties": false,
+        "properties": {
+          "storage_check": {
+            "$ref": "#/components/schemas/StorageCheck"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          }
+        },
+        "required": [
+          "storage_check",
+          "batch"
+        ]
+      },
+      "ReceiptCreate": {
+        "type": "object",
+        "description": "employee_id определяется из токена; op_no, expiry_date и статус формирует бэк.",
+        "additionalProperties": false,
+        "properties": {
+          "transfer_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "op_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "transfer_id",
+          "quantity",
+          "op_at"
+        ]
+      },
+      "ReceiptResult": {
+        "type": "object",
+        "description": "ReceiptResult",
+        "additionalProperties": false,
+        "properties": {
+          "stock_operation": {
+            "$ref": "#/components/schemas/StockOperation"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          }
+        },
+        "required": [
+          "stock_operation",
+          "batch",
+          "item"
+        ]
+      },
+      "BatchDetails": {
+        "type": "object",
+        "description": "BatchDetails",
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchBalance"
+            }
+          },
+          "storage_checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageCheck"
+            }
+          },
+          "batch_release": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BatchRelease"
+              }
+            ]
+          }
+        },
+        "required": [
+          "batch",
+          "item",
+          "balances",
+          "storage_checks",
+          "batch_release"
+        ]
+      },
+      "StorageNormEntry": {
+        "type": "object",
+        "description": "StorageNormEntry",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_norm": {
+            "$ref": "#/components/schemas/IndicatorNorm"
+          },
+          "indicator": {
+            "$ref": "#/components/schemas/Indicator"
+          },
+          "control_point": {
+            "$ref": "#/components/schemas/ControlPoint"
+          }
+        },
+        "required": [
+          "indicator_norm",
+          "indicator",
+          "control_point"
+        ]
+      },
+      "StorageLocationDetails": {
+        "type": "object",
+        "description": "StorageLocationDetails",
+        "additionalProperties": false,
+        "properties": {
+          "storage_location": {
+            "$ref": "#/components/schemas/StorageLocation"
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchBalance"
+            }
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            }
+          }
+        },
+        "required": [
+          "storage_location",
+          "balances",
+          "batches"
+        ]
+      },
+      "PlacementCreate": {
+        "type": "object",
+        "description": "Размещение принятой партии; employee_id из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "to_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "op_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "to_location_id",
+          "quantity",
+          "op_at"
+        ]
+      },
+      "PlacementResult": {
+        "type": "object",
+        "description": "PlacementResult",
+        "additionalProperties": false,
+        "properties": {
+          "stock_operation": {
+            "$ref": "#/components/schemas/StockOperation"
+          },
+          "storage_location": {
+            "$ref": "#/components/schemas/StorageLocation"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          }
+        },
+        "required": [
+          "stock_operation",
+          "storage_location",
+          "batch"
+        ]
+      },
+      "StorageMeasurementCreate": {
+        "type": "object",
+        "description": "control_point_id — параметр API для выбора норматива; location_id берётся из пути, measured_by_id — из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "value_num": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "indicator_id",
+          "control_point_id",
+          "measured_at",
+          "value_num"
+        ]
+      },
+      "MeasurementResult": {
+        "type": "object",
+        "description": "nonconformity заполняется, если бэк зафиксировал нарушение нормы.",
+        "additionalProperties": false,
+        "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/Measurement"
+          },
+          "nonconformity": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Nonconformity"
+              }
+            ]
+          }
+        },
+        "required": [
+          "measurement",
+          "nonconformity"
+        ]
+      },
+      "StorageCheckCreate": {
+        "type": "object",
+        "description": "conditions_ok и expiry_ok вычисляет бэк по замерам места хранения и expiry_date; checked_by_id — из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "decision": {
+            "type": "string",
+            "description": "fit — пригодна, hold — удержать до решения ОКК, unfit — непригодна.",
+            "enum": [
+              "fit",
+              "hold",
+              "unfit"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "checked_at",
+          "decision"
+        ]
+      },
+      "StorageCheckResult": {
+        "type": "object",
+        "description": "StorageCheckResult",
+        "additionalProperties": false,
+        "properties": {
+          "storage_check": {
+            "$ref": "#/components/schemas/StorageCheck"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "nonconformity": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Nonconformity"
+              }
+            ]
+          }
+        },
+        "required": [
+          "storage_check",
+          "batch",
+          "nonconformity"
+        ]
+      },
+      "MovementReadiness": {
+        "type": "object",
+        "description": "Допуск партии к перемещению и выдаче; вычисляет бэк.",
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "last_storage_check": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorageCheck"
+              }
+            ]
+          },
+          "batch_release": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BatchRelease"
+              }
+            ]
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchBalance"
+            }
+          },
+          "allowed_operations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Разрешённые виды операций.",
+              "enum": [
+                "relocation",
+                "issue"
+              ]
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "batch",
+          "last_storage_check",
+          "batch_release",
+          "balances",
+          "allowed_operations",
+          "reasons"
+        ]
+      },
+      "RelocationCreate": {
+        "type": "object",
+        "description": "Перемещение между местами хранения; employee_id из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "order_ref": {
+            "type": "string"
+          },
+          "from_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "op_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "order_ref",
+          "from_location_id",
+          "to_location_id",
+          "quantity",
+          "op_at"
+        ]
+      },
+      "IssueCreate": {
+        "type": "object",
+        "description": "Выдача на производство или отгрузку (2.7); employee_id из токена.",
+        "additionalProperties": false,
+        "properties": {
+          "order_ref": {
+            "type": "string"
+          },
+          "from_location_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "op_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "order_ref",
+          "from_location_id",
+          "to_department_id",
+          "quantity",
+          "op_at"
+        ]
+      },
+      "StockOperationResult": {
+        "type": "object",
+        "description": "StockOperationResult",
+        "additionalProperties": false,
+        "properties": {
+          "stock_operation": {
+            "$ref": "#/components/schemas/StockOperation"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "storage_locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageLocation"
+            }
+          },
+          "audit_log": {
+            "$ref": "#/components/schemas/AuditLog"
+          }
+        },
+        "required": [
+          "stock_operation",
+          "batch",
+          "storage_locations",
+          "audit_log"
+        ]
+      },
+      "StockOperationDetails": {
+        "type": "object",
+        "description": "StockOperationDetails",
+        "additionalProperties": false,
+        "properties": {
+          "stock_operation": {
+            "$ref": "#/components/schemas/StockOperation"
+          },
+          "audit_log": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLog"
+            }
+          }
+        },
+        "required": [
+          "stock_operation",
+          "audit_log"
+        ]
+      },
+      "StockBalanceRow": {
+        "type": "object",
+        "description": "Строка отчёта ХР-5; days_left = expiry_date − as_of.",
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "storage_location": {
+            "$ref": "#/components/schemas/StorageLocation"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "days_left": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "batch",
+          "item",
+          "storage_location",
+          "quantity",
+          "days_left"
+        ]
+      },
+      "StockBalanceReport": {
+        "type": "object",
+        "description": "Отчёт о складских остатках (форма ХР-5).",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockBalanceRow"
+            }
+          }
+        },
+        "required": [
+          "as_of",
+          "rows"
+        ]
+      },
+      "BatchMovementEntry": {
+        "type": "object",
+        "description": "История движения одной партии за период.",
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "opening_balance": {
+            "type": "number",
+            "minimum": 0
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockOperation"
+            }
+          },
+          "closing_balance": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "batch",
+          "opening_balance",
+          "operations",
+          "closing_balance"
+        ]
+      },
+      "BatchMovementReport": {
+        "type": "object",
+        "description": "Отчёт о движении партий (форма ХР-6).",
+        "additionalProperties": false,
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchMovementEntry"
+            }
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "batches"
+        ]
+      },
+      "OperationTotal": {
+        "type": "object",
+        "description": "Итог по виду складской операции.",
+        "additionalProperties": false,
+        "properties": {
+          "op_type": {
+            "type": "string",
+            "description": "Вид операции.",
+            "enum": [
+              "receipt",
+              "placement",
+              "relocation",
+              "issue"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "op_type",
+          "count",
+          "quantity"
+        ]
+      },
+      "DecisionTotal": {
+        "type": "object",
+        "description": "Итог по решениям проверок.",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "decision",
+          "count"
+        ]
+      },
+      "StorageSummary": {
+        "type": "object",
+        "description": "Сводка остатков, движения и хранения за период.",
+        "additionalProperties": false,
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OperationTotal"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionTotal"
+            }
+          },
+          "measurements_total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "measurements_non_compliant": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "operations",
+          "checks",
+          "measurements_total",
+          "measurements_non_compliant"
+        ]
+      },
+      "ViolationEntry": {
+        "type": "object",
+        "description": "Строка отчёта ХР-7.",
+        "additionalProperties": false,
+        "properties": {
+          "nonconformity": {
+            "$ref": "#/components/schemas/Nonconformity"
+          },
+          "measurement": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Measurement"
+              }
+            ]
+          },
+          "storage_location": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorageLocation"
+              }
+            ]
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Batch"
+            }
+          },
+          "storage_check": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorageCheck"
+              }
+            ]
+          }
+        },
+        "required": [
+          "nonconformity",
+          "measurement",
+          "storage_location",
+          "batches",
+          "storage_check"
+        ]
+      },
+      "StorageViolationReport": {
+        "type": "object",
+        "description": "Отчёт о нарушениях норм хранения (форма ХР-7).",
+        "additionalProperties": false,
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "date_to": {
+            "type": "string",
+            "description": "Дата (предложение формата).",
+            "format": "date"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViolationEntry"
+            }
+          }
+        },
+        "required": [
+          "date_from",
+          "date_to",
+          "entries"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "description": "Единый формат ошибок; details может быть пустым.",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "example": {
+          "code": "VALIDATION_ERROR",
+          "message": "Проверьте поля запроса",
+          "details": [
+            {
+              "field": "quantity",
+              "message": "Количество должно быть больше нуля"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Некорректный JSON, параметры или заголовки.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "BAD_REQUEST",
+              "message": "Некорректный JSON, параметры или заголовки.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Отсутствует или недействителен токен.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "UNAUTHORIZED",
+              "message": "Отсутствует или недействителен токен.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Недостаточно прав или ресурс вне зоны ответственности.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "FORBIDDEN",
+              "message": "Недостаточно прав или ресурс вне зоны ответственности.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Ресурс не найден.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "NOT_FOUND",
+              "message": "Ресурс не найден.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "CONFLICT",
+              "message": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "Нарушение бизнес-правил или ограничений полей.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "VALIDATION_ERROR",
+              "message": "Нарушение бизнес-правил или ограничений полей.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Внутренняя ошибка сервера.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "INTERNAL_ERROR",
+              "message": "Внутренняя ошибка сервера.",
+              "details": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-flow-map": {
+    "1": [
+      "listIncomingTransfers",
+      "getIncomingTransfer",
+      "listItems"
+    ],
+    "2": [
+      "listIncomingTransfers",
+      "getIncomingTransfer"
+    ],
+    "3": [
+      "listNormativeDocs"
+    ],
+    "4": [
+      "getMyAccess"
+    ],
+    "5": [
+      "receiveTransfer"
+    ],
+    "6": [
+      "listBatchTestReports"
+    ],
+    "7": [
+      "listNormativeDocs"
+    ],
+    "8": [
+      "registerAdmissionCheck"
+    ],
+    "9": [
+      "registerReceipt",
+      "listItems"
+    ],
+    "10": [
+      "listBatches",
+      "getBatch"
+    ],
+    "11": [
+      "listStorageNorms"
+    ],
+    "12": [
+      "listStorageLocations",
+      "getStorageLocation",
+      "registerPlacement"
+    ],
+    "13": [
+      "registerPlacement"
+    ],
+    "14": [
+      "getStorageLocation",
+      "registerPlacement"
+    ],
+    "15": [
+      "listBatches",
+      "getBatch",
+      "getStorageLocation"
+    ],
+    "16": [
+      "listIndicators",
+      "registerStorageMeasurement"
+    ],
+    "17": [
+      "listLocationMeasurements",
+      "registerStorageMeasurement"
+    ],
+    "18": [
+      "listStorageNorms",
+      "registerStorageCheck"
+    ],
+    "19": [
+      "listLocationMeasurements",
+      "registerStorageMeasurement",
+      "registerStorageCheck"
+    ],
+    "20": [
+      "listStorageChecks",
+      "registerStorageCheck"
+    ],
+    "21": [
+      "registerStorageMeasurement",
+      "registerStorageCheck",
+      "listStorageNonconformities",
+      "getStorageViolations"
+    ],
+    "22": [
+      "listBatches",
+      "getBatch",
+      "listStorageChecks",
+      "getMovementReadiness"
+    ],
+    "23": [
+      "listDepartments",
+      "registerRelocation",
+      "registerIssue"
+    ],
+    "24": [
+      "getBatchRelease",
+      "getMovementReadiness"
+    ],
+    "25": [
+      "getMovementReadiness",
+      "registerRelocation",
+      "registerIssue"
+    ],
+    "26": [
+      "registerIssue"
+    ],
+    "27": [
+      "registerRelocation",
+      "registerIssue",
+      "listStockOperations"
+    ],
+    "28": [
+      "registerRelocation",
+      "registerIssue",
+      "listStockOperations",
+      "getStockOperation"
+    ],
+    "29": [
+      "listBatches",
+      "listStockOperations",
+      "getBatchMovements"
+    ],
+    "30": [
+      "listItems",
+      "getStockBalances"
+    ],
+    "31": [
+      "listStockOperations",
+      "getBatchMovements"
+    ],
+    "32": [
+      "getStorageLocation",
+      "getStockBalances"
+    ],
+    "33": [
+      "getStorageSummary",
+      "getStorageViolations"
+    ],
+    "34": [
+      "getStockBalances",
+      "getBatchMovements",
+      "getStorageSummary",
+      "getStorageViolations"
+    ]
+  }
+}

@@ -1,0 +1,5650 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ПАО «Абрау-Дюрсо» — API процесса 1.3 «Переработка винограда и брожение»",
+    "version": "1.0.0-draft",
+    "description": "Проектный контракт фронтенд ↔ бэкенд, подгруппа 1. Основание: «Интеграция БП и ER — П1 (1.3 Переработка винограда и брожение)», 19 потоков. Имена ER-атрибутов сохранены. URI, типы, обязательность, авторизация, состояния, состав DTO и правила переходов — предложения для согласования, а не утверждённая схема БД. Примеры условные, не производственные данные. Входные данные смежных процессов доступны на чтение; физическое управление оборудованием и отдельная реализация обмена с П3 не входят в этот контракт. JSON UTF-8. Числа quantities передаются как JSON number; точность и единицы согласовать. Idempotency-Key обязателен для POST; хранение и область ключа (пользователь + операция) согласовать. Персональные идентификаторы фактических исполнителей определяются из токена. x-roles задаёт проектную матрицу прав. Базовые списки ограничены доступными пользователю ресурсами; пагинация — после согласования объёмов."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Предлагаемый относительный базовый путь; хост определяется окружением."
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "1.3.1 · Подготовить партию"
+    },
+    {
+      "name": "1.3.2 · Дробить и подготовить мезгу"
+    },
+    {
+      "name": "1.3.3 · Провести первичное брожение"
+    },
+    {
+      "name": "1.3.4 · Прессовать и передать продукты"
+    }
+  ],
+  "paths": {
+    "/accepted-batches": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить принятые партии",
+        "operationId": "listAcceptedBatches",
+        "description": "Только принятые партии винограда, доступные пользователю. Чтение данных предшествующего процесса.",
+        "x-source-flows": [
+          1
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "batch_no",
+            "in": "query",
+            "required": false,
+            "description": "Поиск по номеру партии.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AcceptedBatchDetails"
+                  }
+                },
+                "example": [
+                  {
+                    "batch": {
+                      "id": 101,
+                      "batch_no": "G-001",
+                      "item_id": 11,
+                      "quantity": 1000,
+                      "harvest_year": 2026,
+                      "equipment_id": null,
+                      "created_at": "2026-09-10T07:00:00+03:00",
+                      "status": "accepted"
+                    },
+                    "item": {
+                      "id": 11,
+                      "code": "GRAPE",
+                      "name": "Виноград",
+                      "unit": "кг"
+                    },
+                    "test_reports": [
+                      {
+                        "id": 600,
+                        "report_no": "IN-001",
+                        "sample_id": 599,
+                        "report_type": "Входной контроль",
+                        "tested_on": "2026-09-10",
+                        "tester_id": 503,
+                        "conclusion": "Соответствует"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/accepted-batches/{batch_id}": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить карточку принятой партии",
+        "operationId": "getAcceptedBatch",
+        "description": "Карточка, номенклатура и результаты входного контроля.",
+        "x-source-flows": [
+          1
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "batch_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedBatchDetails"
+                },
+                "example": {
+                  "batch": {
+                    "id": 101,
+                    "batch_no": "G-001",
+                    "item_id": 11,
+                    "quantity": 1000,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-10T07:00:00+03:00",
+                    "status": "accepted"
+                  },
+                  "item": {
+                    "id": 11,
+                    "code": "GRAPE",
+                    "name": "Виноград",
+                    "unit": "кг"
+                  },
+                  "test_reports": [
+                    {
+                      "id": 600,
+                      "report_no": "IN-001",
+                      "sample_id": 599,
+                      "report_type": "Входной контроль",
+                      "tested_on": "2026-09-10",
+                      "tester_id": 503,
+                      "conclusion": "Соответствует"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/tech-cards": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить технологические карты",
+        "operationId": "listTechCards",
+        "description": "Возвращает технологические карты с нормами и нормативным документом; фильтр по номенклатуре.",
+        "x-source-flows": [
+          2,
+          6,
+          10
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура сырья.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TechCardDetails"
+                  }
+                },
+                "example": [
+                  {
+                    "tech_card": {
+                      "id": 201,
+                      "doc_id": 202,
+                      "route": "Красное виноделие",
+                      "item_id": 11,
+                      "destemming": true,
+                      "ferm_temp_min": 24,
+                      "ferm_temp_max": 28,
+                      "ferm_days_plan": 7,
+                      "press_criteria": "По заключению технолога и результатам контроля"
+                    },
+                    "materials": [
+                      {
+                        "item_id": 15,
+                        "rate": 0.2,
+                        "stage": "брожение"
+                      }
+                    ],
+                    "normative_doc": {
+                      "id": 202,
+                      "doc_number": "ТК-01",
+                      "version": "1",
+                      "status": "active"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/tech-cards/{tech_card_id}": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить технологическую карту",
+        "operationId": "getTechCard",
+        "description": "",
+        "x-source-flows": [
+          2,
+          6,
+          10
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "tech_card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechCardDetails"
+                },
+                "example": {
+                  "tech_card": {
+                    "id": 201,
+                    "doc_id": 202,
+                    "route": "Красное виноделие",
+                    "item_id": 11,
+                    "destemming": true,
+                    "ferm_temp_min": 24,
+                    "ferm_temp_max": 28,
+                    "ferm_days_plan": 7,
+                    "press_criteria": "По заключению технолога и результатам контроля"
+                  },
+                  "materials": [
+                    {
+                      "item_id": 15,
+                      "rate": 0.2,
+                      "stage": "брожение"
+                    }
+                  ],
+                  "normative_doc": {
+                    "id": 202,
+                    "doc_number": "ТК-01",
+                    "version": "1",
+                    "status": "active"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/equipment": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить оборудование и ёмкости",
+        "operationId": "listEquipment",
+        "description": "",
+        "x-source-flows": [
+          3,
+          5
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр по состоянию.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Equipment"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 301,
+                    "inventory_no": "T-01",
+                    "capacity": 1500,
+                    "status": "ready"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить список карточек переработки",
+        "operationId": "listProcessingCards",
+        "description": "",
+        "x-source-flows": [
+          3,
+          4
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Фильтр по статусу.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "grape_batch_id",
+            "in": "query",
+            "required": false,
+            "description": "Партия винограда.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProcessingCard"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "prepared",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Создать карточку переработки",
+        "operationId": "createProcessingCard",
+        "description": "Проверить доступность принятой партии, применимость карты и ёмкость. Бэк присваивает card_no, created_at, technologist_id и status=prepared. Повторное закрепление партии за активной карточкой — 409.",
+        "x-source-flows": [
+          3
+        ],
+        "x-roles": [
+          "Технолог"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDetails"
+                },
+                "example": {
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "prepared",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  },
+                  "grape_batch": {
+                    "id": 101,
+                    "batch_no": "G-001",
+                    "item_id": 11,
+                    "quantity": 1000,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-10T07:00:00+03:00",
+                    "status": "accepted"
+                  },
+                  "tech_card": {
+                    "tech_card": {
+                      "id": 201,
+                      "doc_id": 202,
+                      "route": "Красное виноделие",
+                      "item_id": 11,
+                      "destemming": true,
+                      "ferm_temp_min": 24,
+                      "ferm_temp_max": 28,
+                      "ferm_days_plan": 7,
+                      "press_criteria": "По заключению технолога и результатам контроля"
+                    },
+                    "materials": [
+                      {
+                        "item_id": 15,
+                        "rate": 0.2,
+                        "stage": "брожение"
+                      }
+                    ],
+                    "normative_doc": {
+                      "id": 202,
+                      "doc_number": "ТК-01",
+                      "version": "1",
+                      "status": "active"
+                    }
+                  },
+                  "tank": {
+                    "id": 301,
+                    "inventory_no": "T-01",
+                    "capacity": 1500,
+                    "status": "ready"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingCardCreate"
+              },
+              "example": {
+                "grape_batch_id": 101,
+                "tech_card_id": 201,
+                "tank_id": 301,
+                "operator_id": 501
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}": {
+      "get": {
+        "tags": [
+          "1.3.2 · Дробить и подготовить мезгу"
+        ],
+        "summary": "Получить карточку переработки и режим",
+        "operationId": "getProcessingCard",
+        "description": "",
+        "x-source-flows": [
+          4,
+          6
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardDetails"
+                },
+                "example": {
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "prepared",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  },
+                  "grape_batch": {
+                    "id": 101,
+                    "batch_no": "G-001",
+                    "item_id": 11,
+                    "quantity": 1000,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-10T07:00:00+03:00",
+                    "status": "accepted"
+                  },
+                  "tech_card": {
+                    "tech_card": {
+                      "id": 201,
+                      "doc_id": 202,
+                      "route": "Красное виноделие",
+                      "item_id": 11,
+                      "destemming": true,
+                      "ferm_temp_min": 24,
+                      "ferm_temp_max": 28,
+                      "ferm_days_plan": 7,
+                      "press_criteria": "По заключению технолога и результатам контроля"
+                    },
+                    "materials": [
+                      {
+                        "item_id": 15,
+                        "rate": 0.2,
+                        "stage": "брожение"
+                      }
+                    ],
+                    "normative_doc": {
+                      "id": 202,
+                      "doc_number": "ТК-01",
+                      "version": "1",
+                      "status": "active"
+                    }
+                  },
+                  "tank": {
+                    "id": 301,
+                    "inventory_no": "T-01",
+                    "capacity": 1500,
+                    "status": "ready"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/equipment/{equipment_id}/readiness": {
+      "get": {
+        "tags": [
+          "1.3.2 · Дробить и подготовить мезгу"
+        ],
+        "summary": "Проверить готовность оборудования",
+        "operationId": "getEquipmentReadiness",
+        "description": "Читает состояние, санитарную обработку и ТОиР из смежных данных; ready=false при неподтверждённой готовности.",
+        "x-source-flows": [
+          5
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "equipment_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentReadiness"
+                },
+                "example": {
+                  "equipment": {
+                    "id": 301,
+                    "inventory_no": "T-01",
+                    "capacity": 1500,
+                    "status": "ready"
+                  },
+                  "sanitation": {
+                    "performed_at": "2026-09-10T06:30:00+03:00",
+                    "ready_status": "ready"
+                  },
+                  "maintenance_work": [
+                    {
+                      "work_type": "Плановое ТО",
+                      "finished_at": "2026-09-09T12:00:00+03:00",
+                      "status": "completed"
+                    }
+                  ],
+                  "ready": true,
+                  "reasons": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/crushing": {
+      "post": {
+        "tags": [
+          "1.3.2 · Дробить и подготовить мезгу"
+        ],
+        "summary": "Зарегистрировать дробление и выход мезги",
+        "operationId": "registerCrushing",
+        "description": "Только prepared. Проверить готовность дробилки и ёмкости, назначение оператора, время и технологическую карту. В одной транзакции создать операцию, партию мезги, связь партий; карточка crushed, виноград processed.",
+        "x-source-flows": [
+          7
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrushingResult"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 901,
+                    "card_id": 801,
+                    "operation_type": "crushing",
+                    "equipment_id": 302,
+                    "started_at": "2026-09-10T08:00:00+03:00",
+                    "finished_at": "2026-09-10T09:00:00+03:00",
+                    "operator_id": 501,
+                    "act_no": null
+                  },
+                  "mash_batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "mash"
+                  },
+                  "batch_link": {
+                    "source_batch_id": 101,
+                    "result_batch_id": 102,
+                    "operation_id": 901,
+                    "quantity": 900
+                  },
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "crushed",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrushingCreate"
+              },
+              "example": {
+                "equipment_id": 302,
+                "started_at": "2026-09-10T08:00:00+03:00",
+                "finished_at": "2026-09-10T09:00:00+03:00",
+                "mash_item_id": 12,
+                "mash_quantity": 900
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/context": {
+      "get": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Получить мезгу, режим и план контроля",
+        "operationId": "getFermentationContext",
+        "description": "",
+        "x-source-flows": [
+          8,
+          10,
+          11
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FermentationContext"
+                },
+                "example": {
+                  "mash_batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "mash"
+                  },
+                  "crushing_operation": {
+                    "id": 901,
+                    "card_id": 801,
+                    "operation_type": "crushing",
+                    "equipment_id": 302,
+                    "started_at": "2026-09-10T08:00:00+03:00",
+                    "finished_at": "2026-09-10T09:00:00+03:00",
+                    "operator_id": 501,
+                    "act_no": null
+                  },
+                  "tech_card": {
+                    "tech_card": {
+                      "id": 201,
+                      "doc_id": 202,
+                      "route": "Красное виноделие",
+                      "item_id": 11,
+                      "destemming": true,
+                      "ferm_temp_min": 24,
+                      "ferm_temp_max": 28,
+                      "ferm_days_plan": 7,
+                      "press_criteria": "По заключению технолога и результатам контроля"
+                    },
+                    "materials": [
+                      {
+                        "item_id": 15,
+                        "rate": 0.2,
+                        "stage": "брожение"
+                      }
+                    ],
+                    "normative_doc": {
+                      "id": 202,
+                      "doc_number": "ТК-01",
+                      "version": "1",
+                      "status": "active"
+                    }
+                  },
+                  "control_plan": [
+                    {
+                      "control_point": {
+                        "id": 402,
+                        "code": "FERM",
+                        "name": "Контроль брожения"
+                      },
+                      "indicator": {
+                        "id": 401,
+                        "code": "TEMP",
+                        "name": "Температура",
+                        "unit": "°C"
+                      },
+                      "indicator_norm": {
+                        "indicator_id": 401,
+                        "control_point_id": 402,
+                        "item_id": 12,
+                        "min_value": 24,
+                        "max_value": 28,
+                        "frequency": "Ежедневно"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/materials": {
+      "get": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Получить доступные партии материалов",
+        "operationId": "listMaterials",
+        "description": "Доступные партии материалов и номенклатура; статус запасов проверяет бэк. Массив test_reports допускает отсутствие протоколов.",
+        "x-source-flows": [
+          9
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "query",
+            "required": false,
+            "description": "Номенклатура материала.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AcceptedBatchDetails"
+                  }
+                },
+                "example": [
+                  {
+                    "batch": {
+                      "id": 110,
+                      "batch_no": "Y-001",
+                      "item_id": 15,
+                      "quantity": 1,
+                      "harvest_year": null,
+                      "equipment_id": null,
+                      "created_at": "2026-09-10T07:00:00+03:00",
+                      "status": "accepted"
+                    },
+                    "item": {
+                      "id": 15,
+                      "code": "YEAST",
+                      "name": "Дрожжи",
+                      "unit": "кг"
+                    },
+                    "test_reports": []
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Начать брожение и учесть материалы",
+        "operationId": "startFermentation",
+        "description": "Только crushed. Проверить принадлежность мезги карточке, завершение дробления, готовность ёмкости, нормы и наличие материалов. Создать операцию и расход атомарно; status=fermenting.",
+        "x-source-flows": [
+          8,
+          9,
+          10,
+          12
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FermentationResult"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 902,
+                    "card_id": 801,
+                    "operation_type": "fermentation",
+                    "equipment_id": 301,
+                    "started_at": "2026-09-10T09:30:00+03:00",
+                    "finished_at": null,
+                    "operator_id": 501,
+                    "act_no": null
+                  },
+                  "batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "fermenting"
+                  },
+                  "material_usage": [
+                    {
+                      "id": 951,
+                      "operation_id": 902,
+                      "item_id": 15,
+                      "material_batch_id": 110,
+                      "quantity": 0.2
+                    }
+                  ],
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "fermenting",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FermentationStart"
+              },
+              "example": {
+                "mash_batch_id": 102,
+                "started_at": "2026-09-10T09:30:00+03:00",
+                "materials": [
+                  {
+                    "item_id": 15,
+                    "material_batch_id": 110,
+                    "quantity": 0.2
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/materials": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Зарегистрировать дополнительный расход",
+        "operationId": "registerMaterialUsage",
+        "description": "Только fermenting; проверить соответствие партии материала и остаток, норму и допустимость стадии. operation_id определяется по карточке.",
+        "x-source-flows": [
+          9
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialUsage"
+                },
+                "example": {
+                  "id": 952,
+                  "operation_id": 902,
+                  "item_id": 15,
+                  "material_batch_id": 110,
+                  "quantity": 0.1
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialUsageCreate"
+              },
+              "example": {
+                "item_id": 15,
+                "material_batch_id": 110,
+                "quantity": 0.1
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/journal": {
+      "get": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Получить журнал брожения",
+        "operationId": "getFermentationJournal",
+        "description": "",
+        "x-source-flows": [
+          12,
+          13,
+          14
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FermentationJournal"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 902,
+                    "card_id": 801,
+                    "operation_type": "fermentation",
+                    "equipment_id": 301,
+                    "started_at": "2026-09-10T09:30:00+03:00",
+                    "finished_at": null,
+                    "operator_id": 501,
+                    "act_no": null
+                  },
+                  "material_usage": [
+                    {
+                      "id": 951,
+                      "operation_id": 902,
+                      "item_id": 15,
+                      "material_batch_id": 110,
+                      "quantity": 0.2
+                    }
+                  ],
+                  "measurements": [
+                    {
+                      "id": 5011,
+                      "indicator_id": 401,
+                      "measured_at": "2026-09-11T09:00:00+03:00",
+                      "value_num": 26.5,
+                      "batch_id": 102,
+                      "equipment_id": 301,
+                      "measured_by_id": 503,
+                      "is_compliant": true
+                    }
+                  ],
+                  "samples": [
+                    {
+                      "id": 601,
+                      "sample_no": "S-001",
+                      "batch_id": 102,
+                      "control_point_id": 402,
+                      "sampled_at": "2026-09-11T09:10:00+03:00",
+                      "sampled_by_id": 503
+                    }
+                  ],
+                  "test_reports": [
+                    {
+                      "test_report": {
+                        "id": 602,
+                        "report_no": "LAB-001",
+                        "sample_id": 601,
+                        "report_type": "Контроль брожения",
+                        "tested_on": "2026-09-11",
+                        "tester_id": 503,
+                        "conclusion": "Соответствует"
+                      },
+                      "test_results": [
+                        {
+                          "report_id": 602,
+                          "indicator_id": 401,
+                          "value_num": 26.5,
+                          "min_value": 24,
+                          "max_value": 28,
+                          "is_compliant": true
+                        }
+                      ]
+                    }
+                  ],
+                  "nonconformities": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/control-plan": {
+      "get": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Получить план лабораторного контроля",
+        "operationId": "getControlPlan",
+        "description": "Нормативы по номенклатуре и точкам контроля. min_value/max_value могут отсутствовать (null).",
+        "x-source-flows": [
+          11
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ControlPlanEntry"
+                  }
+                },
+                "example": [
+                  {
+                    "control_point": {
+                      "id": 402,
+                      "code": "FERM",
+                      "name": "Контроль брожения"
+                    },
+                    "indicator": {
+                      "id": 401,
+                      "code": "TEMP",
+                      "name": "Температура",
+                      "unit": "°C"
+                    },
+                    "indicator_norm": {
+                      "indicator_id": 401,
+                      "control_point_id": 402,
+                      "item_id": 12,
+                      "min_value": 24,
+                      "max_value": 28,
+                      "frequency": "Ежедневно"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/measurements": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Зарегистрировать замер и отклонение",
+        "operationId": "registerMeasurement",
+        "description": "Только fermenting. Вычислить is_compliant по применимому нормативу; при несоответствии создать запись nonconformity для П3. Если норматив нельзя однозначно выбрать, is_compliant=null и разрешение прессования блокируется до уточнения.",
+        "x-source-flows": [
+          12,
+          14
+        ],
+        "x-roles": [
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementResult"
+                },
+                "examples": {
+                  "compliant": {
+                    "summary": "В пределах норматива",
+                    "value": {
+                      "measurement": {
+                        "id": 5011,
+                        "indicator_id": 401,
+                        "measured_at": "2026-09-11T09:00:00+03:00",
+                        "value_num": 26.5,
+                        "batch_id": 102,
+                        "equipment_id": 301,
+                        "measured_by_id": 503,
+                        "is_compliant": true
+                      },
+                      "nonconformities": []
+                    }
+                  },
+                  "deviation": {
+                    "summary": "Отклонение с сигналом П3",
+                    "value": {
+                      "measurement": {
+                        "id": 5012,
+                        "indicator_id": 401,
+                        "measured_at": "2026-09-11T09:00:00+03:00",
+                        "value_num": 31.5,
+                        "batch_id": 102,
+                        "equipment_id": 301,
+                        "measured_by_id": 503,
+                        "is_compliant": false
+                      },
+                      "nonconformities": [
+                        {
+                          "id": 1201,
+                          "nc_no": "NC-001",
+                          "detected_at": "2026-09-11T09:00:00+03:00",
+                          "detected_by_id": 503,
+                          "source": "measurement",
+                          "measurement_id": 5012,
+                          "test_report_id": null,
+                          "description": "Показатель выше верхней границы норматива",
+                          "status": "open"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementCreate"
+              },
+              "example": {
+                "indicator_id": 401,
+                "control_point_id": 402,
+                "measured_at": "2026-09-11T09:00:00+03:00",
+                "value_num": 26.5
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/samples": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Зарегистрировать пробу",
+        "operationId": "registerSample",
+        "description": "Только fermenting или fermented (до разрешения). Бэк назначает sample_no, batch_id и sampled_by_id.",
+        "x-source-flows": [
+          13
+        ],
+        "x-roles": [
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sample"
+                },
+                "example": {
+                  "id": 601,
+                  "sample_no": "S-001",
+                  "batch_id": 102,
+                  "control_point_id": 402,
+                  "sampled_at": "2026-09-11T09:10:00+03:00",
+                  "sampled_by_id": 503
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleCreate"
+              },
+              "example": {
+                "control_point_id": 402,
+                "sampled_at": "2026-09-11T09:10:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/test-reports": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Создать протокол испытаний",
+        "operationId": "registerTestReport",
+        "description": "Только fermenting или fermented. Проверить пробу, принадлежность карточке, отсутствие дублирования показателей и нормативы; сохранить протокол и результаты атомарно. При несоответствии создать сигнал П3. tester_id — из авторизации.",
+        "x-source-flows": [
+          13,
+          14
+        ],
+        "x-roles": [
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResult"
+                },
+                "example": {
+                  "report": {
+                    "test_report": {
+                      "id": 602,
+                      "report_no": "LAB-001",
+                      "sample_id": 601,
+                      "report_type": "Контроль брожения",
+                      "tested_on": "2026-09-11",
+                      "tester_id": 503,
+                      "conclusion": "Соответствует"
+                    },
+                    "test_results": [
+                      {
+                        "report_id": 602,
+                        "indicator_id": 401,
+                        "value_num": 26.5,
+                        "min_value": 24,
+                        "max_value": 28,
+                        "is_compliant": true
+                      }
+                    ]
+                  },
+                  "nonconformities": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestReportCreate"
+              },
+              "example": {
+                "sample_id": 601,
+                "report_type": "Контроль брожения",
+                "tested_on": "2026-09-11",
+                "conclusion": "Соответствует",
+                "results": [
+                  {
+                    "indicator_id": 401,
+                    "value_num": 26.5
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/nonconformities": {
+      "get": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Получить сигналы об отклонениях для П3",
+        "operationId": "listNonconformities",
+        "description": "Чтение сигналов для интерфейса; фактическая доставка в П3 и закрытие несоответствий — смежный контракт, здесь не реализованы.",
+        "x-source-flows": [
+          14
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Nonconformity"
+                  }
+                },
+                "example": []
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/fermentation/finish": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Завершить первичное брожение",
+        "operationId": "finishFermentation",
+        "description": "Только fermenting. Проверить хронологию и завершить операцию; карточка и мезга получают fermented. Это фиксация факта, не разрешение прессования.",
+        "x-source-flows": [
+          12,
+          15
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FermentationResult"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 902,
+                    "card_id": 801,
+                    "operation_type": "fermentation",
+                    "equipment_id": 301,
+                    "started_at": "2026-09-10T09:30:00+03:00",
+                    "finished_at": "2026-09-17T09:30:00+03:00",
+                    "operator_id": 501,
+                    "act_no": null
+                  },
+                  "batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "fermented"
+                  },
+                  "material_usage": [
+                    {
+                      "id": 951,
+                      "operation_id": 902,
+                      "item_id": 15,
+                      "material_batch_id": 110,
+                      "quantity": 0.2
+                    }
+                  ],
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "fermented",
+                    "press_allowed_at": null,
+                    "press_allowed_by_id": null
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FermentationFinish"
+              },
+              "example": {
+                "finished_at": "2026-09-17T09:30:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/press-authorization": {
+      "post": {
+        "tags": [
+          "1.3.3 · Провести первичное брожение"
+        ],
+        "summary": "Разрешить прессование",
+        "operationId": "authorizePressing",
+        "description": "Только fermented. Проверить критерии tech_card.press_criteria, полноту замеров/анализов и отсутствие блокирующих несоответствий. Бэк фиксирует press_allowed_at, press_allowed_by_id, status=press_allowed. При невыполнении условий — 409.",
+        "x-source-flows": [
+          15
+        ],
+        "x-roles": [
+          "Технолог"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressContext"
+                },
+                "example": {
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "press_allowed",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  },
+                  "batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "fermented"
+                  },
+                  "measurements": [
+                    {
+                      "id": 5011,
+                      "indicator_id": 401,
+                      "measured_at": "2026-09-11T09:00:00+03:00",
+                      "value_num": 26.5,
+                      "batch_id": 102,
+                      "equipment_id": 301,
+                      "measured_by_id": 503,
+                      "is_compliant": true
+                    }
+                  ],
+                  "test_reports": [
+                    {
+                      "test_report": {
+                        "id": 602,
+                        "report_no": "LAB-001",
+                        "sample_id": 601,
+                        "report_type": "Контроль брожения",
+                        "tested_on": "2026-09-11",
+                        "tester_id": 503,
+                        "conclusion": "Соответствует"
+                      },
+                      "test_results": [
+                        {
+                          "report_id": 602,
+                          "indicator_id": 401,
+                          "value_num": 26.5,
+                          "min_value": 24,
+                          "max_value": 28,
+                          "is_compliant": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pressing/context": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить сброженную мезгу, журнал и анализ",
+        "operationId": "getPressingContext",
+        "description": "",
+        "x-source-flows": [
+          16
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressContext"
+                },
+                "example": {
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "press_allowed",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  },
+                  "batch": {
+                    "id": 102,
+                    "batch_no": "M-001",
+                    "item_id": 12,
+                    "quantity": 900,
+                    "harvest_year": 2026,
+                    "equipment_id": 301,
+                    "created_at": "2026-09-10T09:00:00+03:00",
+                    "status": "fermented"
+                  },
+                  "measurements": [
+                    {
+                      "id": 5011,
+                      "indicator_id": 401,
+                      "measured_at": "2026-09-11T09:00:00+03:00",
+                      "value_num": 26.5,
+                      "batch_id": 102,
+                      "equipment_id": 301,
+                      "measured_by_id": 503,
+                      "is_compliant": true
+                    }
+                  ],
+                  "test_reports": [
+                    {
+                      "test_report": {
+                        "id": 602,
+                        "report_no": "LAB-001",
+                        "sample_id": 601,
+                        "report_type": "Контроль брожения",
+                        "tested_on": "2026-09-11",
+                        "tester_id": 503,
+                        "conclusion": "Соответствует"
+                      },
+                      "test_results": [
+                        {
+                          "report_id": 602,
+                          "indicator_id": 401,
+                          "value_num": 26.5,
+                          "min_value": 24,
+                          "max_value": 28,
+                          "is_compliant": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pressing": {
+      "post": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Зарегистрировать прессование и два выхода",
+        "operationId": "registerPressing",
+        "description": "Только press_allowed. Проверить разрешение, готовность пресса и ёмкости, хронологию и номенклатуры выходов. Атомарно создать операцию с act_no, партии виноматериала и выжимки с уникальными batch_no и две связи; мезга processed, карточка pressed.",
+        "x-source-flows": [
+          17,
+          18
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressingResult"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 903,
+                    "card_id": 801,
+                    "operation_type": "pressing",
+                    "equipment_id": 303,
+                    "started_at": "2026-09-17T10:00:00+03:00",
+                    "finished_at": "2026-09-17T11:00:00+03:00",
+                    "operator_id": 501,
+                    "act_no": "PR-001"
+                  },
+                  "wine_batch": {
+                    "id": 103,
+                    "batch_no": "W-001",
+                    "item_id": 13,
+                    "quantity": 650,
+                    "harvest_year": 2026,
+                    "equipment_id": 304,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "produced"
+                  },
+                  "pomace_batch": {
+                    "id": 104,
+                    "batch_no": "P-001",
+                    "item_id": 14,
+                    "quantity": 200,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "produced"
+                  },
+                  "batch_links": [
+                    {
+                      "source_batch_id": 102,
+                      "result_batch_id": 103,
+                      "operation_id": 903,
+                      "quantity": 650
+                    },
+                    {
+                      "source_batch_id": 102,
+                      "result_batch_id": 104,
+                      "operation_id": 903,
+                      "quantity": 200
+                    }
+                  ],
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "pressed",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PressingCreate"
+              },
+              "example": {
+                "equipment_id": 303,
+                "started_at": "2026-09-17T10:00:00+03:00",
+                "finished_at": "2026-09-17T11:00:00+03:00",
+                "wine_item_id": 13,
+                "wine_quantity": 650,
+                "wine_equipment_id": 304,
+                "pomace_item_id": 14,
+                "pomace_quantity": 200
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить акт прессования, виноматериал и выжимку",
+        "operationId": "getPressingResult",
+        "description": "Получатель имеет доступ только к назначенным партиям; состав доступных сведений и маскирование согласуются со смежной группой.",
+        "x-source-flows": [
+          17,
+          18
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант",
+          "Получатель"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PressingResult"
+                },
+                "example": {
+                  "process_operation": {
+                    "id": 903,
+                    "card_id": 801,
+                    "operation_type": "pressing",
+                    "equipment_id": 303,
+                    "started_at": "2026-09-17T10:00:00+03:00",
+                    "finished_at": "2026-09-17T11:00:00+03:00",
+                    "operator_id": 501,
+                    "act_no": "PR-001"
+                  },
+                  "wine_batch": {
+                    "id": 103,
+                    "batch_no": "W-001",
+                    "item_id": 13,
+                    "quantity": 650,
+                    "harvest_year": 2026,
+                    "equipment_id": 304,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "produced"
+                  },
+                  "pomace_batch": {
+                    "id": 104,
+                    "batch_no": "P-001",
+                    "item_id": 14,
+                    "quantity": 200,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "produced"
+                  },
+                  "batch_links": [
+                    {
+                      "source_batch_id": 102,
+                      "result_batch_id": 103,
+                      "operation_id": 903,
+                      "quantity": 650
+                    },
+                    {
+                      "source_batch_id": 102,
+                      "result_batch_id": 104,
+                      "operation_id": 903,
+                      "quantity": 200
+                    }
+                  ],
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "pressed",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pomace-transfers": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить акты передачи выжимки",
+        "operationId": "listPomaceTransfers",
+        "description": "",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант",
+          "Получатель"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BatchTransfer"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 1001,
+                    "act_no": "TR-001",
+                    "batch_id": 104,
+                    "quantity": 200,
+                    "from_department_id": 701,
+                    "to_department_id": 702,
+                    "transferred_at": "2026-09-17T12:00:00+03:00",
+                    "transferred_by_id": 501,
+                    "received_by_id": null,
+                    "received_at": null
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Оформить акт передачи выжимки",
+        "operationId": "createPomaceTransfer",
+        "description": "Только pressed. Проверить положительный результат pomace-quality и принадлежность выжимки карточке, количество всей партии, подразделения и отсутствие активного акта. Номер акта и transferred_by_id назначает бэк; status=transfer_pending у карточки и выжимки.",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Оператор"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                },
+                "example": {
+                  "batch_transfer": {
+                    "id": 1001,
+                    "act_no": "TR-001",
+                    "batch_id": 104,
+                    "quantity": 200,
+                    "from_department_id": 701,
+                    "to_department_id": 702,
+                    "transferred_at": "2026-09-17T12:00:00+03:00",
+                    "transferred_by_id": 501,
+                    "received_by_id": null,
+                    "received_at": null
+                  },
+                  "batch": {
+                    "id": 104,
+                    "batch_no": "P-001",
+                    "item_id": 14,
+                    "quantity": 200,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "transfer_pending"
+                  },
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "transfer_pending",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferCreate"
+              },
+              "example": {
+                "batch_id": 104,
+                "quantity": 200,
+                "from_department_id": 701,
+                "to_department_id": 702,
+                "transferred_at": "2026-09-17T12:00:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pomace-transfers/{transfer_id}": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить акт передачи выжимки",
+        "operationId": "getPomaceTransfer",
+        "description": "",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант",
+          "Получатель"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                },
+                "example": {
+                  "batch_transfer": {
+                    "id": 1001,
+                    "act_no": "TR-001",
+                    "batch_id": 104,
+                    "quantity": 200,
+                    "from_department_id": 701,
+                    "to_department_id": 702,
+                    "transferred_at": "2026-09-17T12:00:00+03:00",
+                    "transferred_by_id": 501,
+                    "received_by_id": null,
+                    "received_at": null
+                  },
+                  "batch": {
+                    "id": 104,
+                    "batch_no": "P-001",
+                    "item_id": 14,
+                    "quantity": 200,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "transfer_pending"
+                  },
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "transfer_pending",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pomace-transfers/{transfer_id}/confirm": {
+      "post": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Подтвердить получение выжимки",
+        "operationId": "confirmPomaceTransfer",
+        "description": "Проверить назначение получателя, связь акта с карточкой и состояние transfer_pending; received_by_id берётся из авторизации. received_at не раньше transferred_at. Бэк устанавливает transferred («передана») у партии и карточки.",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Получатель"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "transfer_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferResult"
+                },
+                "example": {
+                  "batch_transfer": {
+                    "id": 1001,
+                    "act_no": "TR-001",
+                    "batch_id": 104,
+                    "quantity": 200,
+                    "from_department_id": 701,
+                    "to_department_id": 702,
+                    "transferred_at": "2026-09-17T12:00:00+03:00",
+                    "transferred_by_id": 501,
+                    "received_by_id": 504,
+                    "received_at": "2026-09-17T13:00:00+03:00"
+                  },
+                  "batch": {
+                    "id": 104,
+                    "batch_no": "P-001",
+                    "item_id": 14,
+                    "quantity": 200,
+                    "harvest_year": 2026,
+                    "equipment_id": null,
+                    "created_at": "2026-09-17T11:00:00+03:00",
+                    "status": "transferred"
+                  },
+                  "processing_card": {
+                    "id": 801,
+                    "card_no": "PC-001",
+                    "grape_batch_id": 101,
+                    "tech_card_id": 201,
+                    "tank_id": 301,
+                    "technologist_id": 502,
+                    "operator_id": 501,
+                    "created_at": "2026-09-10T07:30:00+03:00",
+                    "status": "transferred",
+                    "press_allowed_at": "2026-09-17T09:40:00+03:00",
+                    "press_allowed_by_id": 502
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferConfirm"
+              },
+              "example": {
+                "received_at": "2026-09-17T13:00:00+03:00"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/items": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить номенклатуру для выбора",
+        "operationId": "listItems",
+        "description": "Дополнительный read-only контракт для выпадающих списков; данные общего справочника.",
+        "x-source-flows": [
+          1,
+          7,
+          9,
+          17,
+          18
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "description": "Поиск по коду.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Item"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 11,
+                    "code": "GRAPE",
+                    "name": "Виноград",
+                    "unit": "кг"
+                  },
+                  {
+                    "id": 12,
+                    "code": "MASH",
+                    "name": "Мезга",
+                    "unit": "кг"
+                  },
+                  {
+                    "id": 13,
+                    "code": "WINE",
+                    "name": "Виноматериал",
+                    "unit": "л"
+                  },
+                  {
+                    "id": 14,
+                    "code": "POMACE",
+                    "name": "Выжимка",
+                    "unit": "кг"
+                  },
+                  {
+                    "id": 15,
+                    "code": "YEAST",
+                    "name": "Дрожжи",
+                    "unit": "кг"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/operators": {
+      "get": {
+        "tags": [
+          "1.3.1 · Подготовить партию"
+        ],
+        "summary": "Получить доступных операторов",
+        "operationId": "listOperators",
+        "description": "Дополнительный read-only контракт общего справочника сотрудников; только доступные для назначения операторы.",
+        "x-source-flows": [
+          3
+        ],
+        "x-roles": [
+          "Технолог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryEntry"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 501,
+                    "name": "Оператор 1"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/departments": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить подразделения передачи",
+        "operationId": "listDepartments",
+        "description": "Дополнительный read-only контракт общего справочника подразделений.",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант",
+          "Получатель"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryEntry"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 701,
+                    "name": "Винодельческий цех"
+                  },
+                  {
+                    "id": 702,
+                    "name": "Участок вторичного сырья"
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/processing-cards/{card_id}/pomace-quality": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить результат проверки качества выжимки",
+        "operationId": "getPomaceQuality",
+        "description": "Чтение заключения смежного контроля качества по партии выжимки. При отсутствии подтверждения ready=false; оформление акта заблокировано. Источник и критерии согласуются с П3.",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Руководитель",
+          "Технолог",
+          "Оператор",
+          "Лаборант"
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор ресурса.",
+            "schema": {
+              "type": "integer",
+              "description": "Идентификатор записи (проектное решение: int64).",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PomaceQuality"
+                },
+                "example": {
+                  "batch_id": 104,
+                  "test_reports": [
+                    {
+                      "test_report": {
+                        "id": 603,
+                        "report_no": "LAB-002",
+                        "sample_id": 604,
+                        "report_type": "Контроль выжимки",
+                        "tested_on": "2026-09-17",
+                        "tester_id": 503,
+                        "conclusion": "Соответствует"
+                      },
+                      "test_results": []
+                    }
+                  ],
+                  "ready": true,
+                  "reasons": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    },
+    "/pomace-transfers": {
+      "get": {
+        "tags": [
+          "1.3.4 · Прессовать и передать продукты"
+        ],
+        "summary": "Получить входящие акты для получателя",
+        "operationId": "listIncomingPomaceTransfers",
+        "description": "Дополнительный контракт интерфейса получателя: входящие акты по его подразделению, ожидающие подтверждения; card_id возвращается для перехода к акту.",
+        "x-source-flows": [
+          19
+        ],
+        "x-roles": [
+          "Получатель"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешное выполнение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransferInboxEntry"
+                  }
+                },
+                "example": [
+                  {
+                    "card_id": 801,
+                    "batch_transfer": {
+                      "id": 1001,
+                      "act_no": "TR-001",
+                      "batch_id": 104,
+                      "quantity": 200,
+                      "from_department_id": 701,
+                      "to_department_id": 702,
+                      "transferred_at": "2026-09-17T12:00:00+03:00",
+                      "transferred_by_id": 501,
+                      "received_by_id": null,
+                      "received_at": null
+                    },
+                    "batch": {
+                      "id": 104,
+                      "batch_no": "P-001",
+                      "item_id": 14,
+                      "quantity": 200,
+                      "harvest_year": 2026,
+                      "equipment_id": null,
+                      "created_at": "2026-09-17T11:00:00+03:00",
+                      "status": "transfer_pending"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Предложенный токен доступа; получение токена — внешний сервис авторизации."
+      }
+    },
+    "schemas": {
+      "Item": {
+        "type": "object",
+        "description": "item — Номенклатура.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "unit"
+        ]
+      },
+      "Batch": {
+        "type": "object",
+        "description": "batch — Партия; единица количества определяется по item_id.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "batch_no": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "harvest_year": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 9999,
+            "nullable": true
+          },
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "accepted / mash / fermenting / fermented / produced / transfer_pending / transferred / processed — предлагаемые значения; соответствуют бизнес-состояниям, transferred = «передана»."
+          }
+        },
+        "required": [
+          "id",
+          "batch_no",
+          "item_id",
+          "quantity",
+          "harvest_year",
+          "equipment_id",
+          "created_at",
+          "status"
+        ]
+      },
+      "NormativeDoc": {
+        "type": "object",
+        "description": "normative_doc — Нормативный документ.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "doc_number": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_number",
+          "version",
+          "status"
+        ]
+      },
+      "TechCardMaterial": {
+        "type": "object",
+        "description": "tech_card_material — Норма расхода материала.",
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "rate": {
+            "type": "number",
+            "description": "Норма расхода; база расчёта и единица согласуются с технологом.",
+            "minimum": 0
+          },
+          "stage": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "rate",
+          "stage"
+        ]
+      },
+      "TechCard": {
+        "type": "object",
+        "description": "tech_card — Технологическая карта; температура в °C, длительность в сутках (предложение).",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "doc_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "route": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "destemming": {
+            "type": "boolean"
+          },
+          "ferm_temp_min": {
+            "type": "number"
+          },
+          "ferm_temp_max": {
+            "type": "number"
+          },
+          "ferm_days_plan": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "press_criteria": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_id",
+          "route",
+          "item_id",
+          "destemming",
+          "ferm_temp_min",
+          "ferm_temp_max",
+          "ferm_days_plan",
+          "press_criteria"
+        ]
+      },
+      "TechCardDetails": {
+        "type": "object",
+        "description": "TechCardDetails",
+        "additionalProperties": false,
+        "properties": {
+          "tech_card": {
+            "$ref": "#/components/schemas/TechCard"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TechCardMaterial"
+            }
+          },
+          "normative_doc": {
+            "$ref": "#/components/schemas/NormativeDoc"
+          }
+        },
+        "required": [
+          "tech_card",
+          "materials",
+          "normative_doc"
+        ]
+      },
+      "Equipment": {
+        "type": "object",
+        "description": "equipment — Оборудование.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "inventory_no": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number",
+            "description": "Вместимость; единица согласуется со смежной моделью.",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "inventory_no",
+          "capacity",
+          "status"
+        ]
+      },
+      "Sanitation": {
+        "type": "object",
+        "description": "sanitation — Последняя санитарная обработка.",
+        "additionalProperties": false,
+        "properties": {
+          "performed_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "ready_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "performed_at",
+          "ready_status"
+        ]
+      },
+      "MaintenanceWork": {
+        "type": "object",
+        "description": "maintenance_work — Работа ТОиР.",
+        "additionalProperties": false,
+        "properties": {
+          "work_type": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_type",
+          "finished_at",
+          "status"
+        ]
+      },
+      "EquipmentReadiness": {
+        "type": "object",
+        "description": "Агрегат готовности; ready и reasons вычисляет бэк. Если обязательные сведения отсутствуют, ready=false.",
+        "additionalProperties": false,
+        "properties": {
+          "equipment": {
+            "$ref": "#/components/schemas/Equipment"
+          },
+          "sanitation": {
+            "type": "object",
+            "description": "sanitation — Последняя санитарная обработка.",
+            "additionalProperties": false,
+            "properties": {
+              "performed_at": {
+                "type": "string",
+                "description": "Дата и время с часовым поясом.",
+                "format": "date-time"
+              },
+              "ready_status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "performed_at",
+              "ready_status"
+            ],
+            "nullable": true
+          },
+          "maintenance_work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWork"
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "equipment",
+          "sanitation",
+          "maintenance_work",
+          "ready",
+          "reasons"
+        ]
+      },
+      "ProcessingCard": {
+        "type": "object",
+        "description": "processing_card — Карточка переработки.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "card_no": {
+            "type": "string"
+          },
+          "grape_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tech_card_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tank_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "technologist_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "prepared / crushed / fermenting / fermented / press_allowed / pressed / transfer_pending / transferred — предложенные состояния."
+          },
+          "press_allowed_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "press_allowed_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "card_no",
+          "grape_batch_id",
+          "tech_card_id",
+          "tank_id",
+          "technologist_id",
+          "operator_id",
+          "created_at",
+          "status",
+          "press_allowed_at",
+          "press_allowed_by_id"
+        ]
+      },
+      "ProcessingCardCreate": {
+        "type": "object",
+        "description": "Технолог создаёт карточку; technologist_id берётся из авторизации.",
+        "additionalProperties": false,
+        "properties": {
+          "grape_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tech_card_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "tank_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "grape_batch_id",
+          "tech_card_id",
+          "tank_id",
+          "operator_id"
+        ]
+      },
+      "ProcessOperation": {
+        "type": "object",
+        "description": "process_operation — Технологическая операция.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "card_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operation_type": {
+            "type": "string",
+            "description": "Дробление / брожение / прессование.",
+            "enum": [
+              "crushing",
+              "fermentation",
+              "pressing"
+            ]
+          },
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "operator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "act_no": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "card_id",
+          "operation_type",
+          "equipment_id",
+          "started_at",
+          "finished_at",
+          "operator_id",
+          "act_no"
+        ]
+      },
+      "BatchLink": {
+        "type": "object",
+        "description": "batch_link — Связь партий; quantity в единице результирующей партии (проектное решение).",
+        "additionalProperties": false,
+        "properties": {
+          "source_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "result_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operation_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "source_batch_id",
+          "result_batch_id",
+          "operation_id",
+          "quantity"
+        ]
+      },
+      "MaterialUsage": {
+        "type": "object",
+        "description": "material_usage — Расход материала.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "operation_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "material_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "id",
+          "operation_id",
+          "item_id",
+          "material_batch_id",
+          "quantity"
+        ]
+      },
+      "MaterialUsageCreate": {
+        "type": "object",
+        "description": "MaterialUsageCreate",
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "material_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "item_id",
+          "material_batch_id",
+          "quantity"
+        ]
+      },
+      "ControlPoint": {
+        "type": "object",
+        "description": "control_point — Точка контроля.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "Indicator": {
+        "type": "object",
+        "description": "indicator — Показатель.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "unit"
+        ]
+      },
+      "IndicatorNorm": {
+        "type": "object",
+        "description": "indicator_norm — Норматив показателя.",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "min_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "frequency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "indicator_id",
+          "control_point_id",
+          "item_id",
+          "min_value",
+          "max_value",
+          "frequency"
+        ]
+      },
+      "ControlPlanEntry": {
+        "type": "object",
+        "description": "ControlPlanEntry",
+        "additionalProperties": false,
+        "properties": {
+          "control_point": {
+            "$ref": "#/components/schemas/ControlPoint"
+          },
+          "indicator": {
+            "$ref": "#/components/schemas/Indicator"
+          },
+          "indicator_norm": {
+            "$ref": "#/components/schemas/IndicatorNorm"
+          }
+        },
+        "required": [
+          "control_point",
+          "indicator",
+          "indicator_norm"
+        ]
+      },
+      "Measurement": {
+        "type": "object",
+        "description": "measurement — Замер; соответствие вычисляет бэк, null при отсутствии однозначного норматива.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "value_num": {
+            "type": "number"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "is_compliant": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "indicator_id",
+          "measured_at",
+          "value_num",
+          "batch_id",
+          "equipment_id",
+          "measured_by_id",
+          "is_compliant"
+        ]
+      },
+      "MeasurementCreate": {
+        "type": "object",
+        "description": "control_point_id — дополнительный параметр API для выбора норматива; batch_id и equipment_id берутся из операции/карточки.",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "measured_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "value_num": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "indicator_id",
+          "control_point_id",
+          "measured_at",
+          "value_num"
+        ]
+      },
+      "Sample": {
+        "type": "object",
+        "description": "sample — Проба.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sample_no": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sampled_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "sampled_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "sample_no",
+          "batch_id",
+          "control_point_id",
+          "sampled_at",
+          "sampled_by_id"
+        ]
+      },
+      "SampleCreate": {
+        "type": "object",
+        "description": "SampleCreate",
+        "additionalProperties": false,
+        "properties": {
+          "control_point_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "sampled_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "control_point_id",
+          "sampled_at"
+        ]
+      },
+      "TestReport": {
+        "type": "object",
+        "description": "test_report — Протокол испытаний.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "report_no": {
+            "type": "string"
+          },
+          "sample_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "report_type": {
+            "type": "string"
+          },
+          "tested_on": {
+            "type": "string",
+            "description": "Дата испытания (предложение формата).",
+            "format": "date"
+          },
+          "tester_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "conclusion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "report_no",
+          "sample_id",
+          "report_type",
+          "tested_on",
+          "tester_id",
+          "conclusion"
+        ]
+      },
+      "TestResult": {
+        "type": "object",
+        "description": "test_result — Результат испытания; норматив и соответствие заполняются на бэке.",
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "value_num": {
+            "type": "number"
+          },
+          "min_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "max_value": {
+            "type": "number",
+            "nullable": true
+          },
+          "is_compliant": {
+            "type": "boolean",
+            "nullable": true
+          }
+        },
+        "required": [
+          "report_id",
+          "indicator_id",
+          "value_num",
+          "min_value",
+          "max_value",
+          "is_compliant"
+        ]
+      },
+      "TestResultCreate": {
+        "type": "object",
+        "description": "TestResultCreate",
+        "additionalProperties": false,
+        "properties": {
+          "indicator_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "value_num": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "indicator_id",
+          "value_num"
+        ]
+      },
+      "TestReportCreate": {
+        "type": "object",
+        "description": "TestReportCreate",
+        "additionalProperties": false,
+        "properties": {
+          "sample_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "report_type": {
+            "type": "string"
+          },
+          "tested_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "conclusion": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestResultCreate"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "sample_id",
+          "report_type",
+          "tested_on",
+          "conclusion",
+          "results"
+        ]
+      },
+      "TestReportDetails": {
+        "type": "object",
+        "description": "TestReportDetails",
+        "additionalProperties": false,
+        "properties": {
+          "test_report": {
+            "$ref": "#/components/schemas/TestReport"
+          },
+          "test_results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestResult"
+            }
+          }
+        },
+        "required": [
+          "test_report",
+          "test_results"
+        ]
+      },
+      "Nonconformity": {
+        "type": "object",
+        "description": "nonconformity — Несоответствие; заполнена ссылка только на соответствующий источник. Состояния и закрытие определяет П3.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "nc_no": {
+            "type": "string"
+          },
+          "detected_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "detected_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "measurement",
+              "test_report"
+            ]
+          },
+          "measurement_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "test_report_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nc_no",
+          "detected_at",
+          "detected_by_id",
+          "source",
+          "measurement_id",
+          "test_report_id",
+          "description",
+          "status"
+        ]
+      },
+      "BatchTransfer": {
+        "type": "object",
+        "description": "batch_transfer — Акт передачи партии.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "act_no": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "from_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "transferred_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "transferred_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "received_by_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1,
+            "nullable": true
+          },
+          "received_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "act_no",
+          "batch_id",
+          "quantity",
+          "from_department_id",
+          "to_department_id",
+          "transferred_at",
+          "transferred_by_id",
+          "received_by_id",
+          "received_at"
+        ]
+      },
+      "AcceptedBatchDetails": {
+        "type": "object",
+        "description": "AcceptedBatchDetails",
+        "additionalProperties": false,
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "item": {
+            "$ref": "#/components/schemas/Item"
+          },
+          "test_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestReport"
+            }
+          }
+        },
+        "required": [
+          "batch",
+          "item",
+          "test_reports"
+        ]
+      },
+      "CardDetails": {
+        "type": "object",
+        "description": "CardDetails",
+        "additionalProperties": false,
+        "properties": {
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          },
+          "grape_batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "tech_card": {
+            "$ref": "#/components/schemas/TechCardDetails"
+          },
+          "tank": {
+            "$ref": "#/components/schemas/Equipment"
+          }
+        },
+        "required": [
+          "processing_card",
+          "grape_batch",
+          "tech_card",
+          "tank"
+        ]
+      },
+      "CrushingCreate": {
+        "type": "object",
+        "description": "Дробилка, время операции, номенклатура и фактический выход мезги; ёмкость берётся из карточки.",
+        "additionalProperties": false,
+        "properties": {
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "mash_item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "mash_quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "equipment_id",
+          "started_at",
+          "finished_at",
+          "mash_item_id",
+          "mash_quantity"
+        ]
+      },
+      "CrushingResult": {
+        "type": "object",
+        "description": "CrushingResult",
+        "additionalProperties": false,
+        "properties": {
+          "process_operation": {
+            "$ref": "#/components/schemas/ProcessOperation"
+          },
+          "mash_batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "batch_link": {
+            "$ref": "#/components/schemas/BatchLink"
+          },
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          }
+        },
+        "required": [
+          "process_operation",
+          "mash_batch",
+          "batch_link",
+          "processing_card"
+        ]
+      },
+      "FermentationContext": {
+        "type": "object",
+        "description": "FermentationContext",
+        "additionalProperties": false,
+        "properties": {
+          "mash_batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "crushing_operation": {
+            "$ref": "#/components/schemas/ProcessOperation"
+          },
+          "tech_card": {
+            "$ref": "#/components/schemas/TechCardDetails"
+          },
+          "control_plan": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControlPlanEntry"
+            }
+          }
+        },
+        "required": [
+          "mash_batch",
+          "crushing_operation",
+          "tech_card",
+          "control_plan"
+        ]
+      },
+      "FermentationStart": {
+        "type": "object",
+        "description": "Фиксация загрузки мезги и фактического внесения материалов; массив может быть пустым, если карта не требует расхода при старте.",
+        "additionalProperties": false,
+        "properties": {
+          "mash_batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialUsageCreate"
+            }
+          }
+        },
+        "required": [
+          "mash_batch_id",
+          "started_at",
+          "materials"
+        ]
+      },
+      "FermentationResult": {
+        "type": "object",
+        "description": "FermentationResult",
+        "additionalProperties": false,
+        "properties": {
+          "process_operation": {
+            "$ref": "#/components/schemas/ProcessOperation"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "material_usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialUsage"
+            }
+          },
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          }
+        },
+        "required": [
+          "process_operation",
+          "batch",
+          "material_usage",
+          "processing_card"
+        ]
+      },
+      "MeasurementResult": {
+        "type": "object",
+        "description": "MeasurementResult",
+        "additionalProperties": false,
+        "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/Measurement"
+          },
+          "nonconformities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Nonconformity"
+            }
+          }
+        },
+        "required": [
+          "measurement",
+          "nonconformities"
+        ]
+      },
+      "ReportResult": {
+        "type": "object",
+        "description": "ReportResult",
+        "additionalProperties": false,
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/TestReportDetails"
+          },
+          "nonconformities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Nonconformity"
+            }
+          }
+        },
+        "required": [
+          "report",
+          "nonconformities"
+        ]
+      },
+      "FermentationJournal": {
+        "type": "object",
+        "description": "FermentationJournal",
+        "additionalProperties": false,
+        "properties": {
+          "process_operation": {
+            "$ref": "#/components/schemas/ProcessOperation"
+          },
+          "material_usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialUsage"
+            }
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            }
+          },
+          "test_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestReportDetails"
+            }
+          },
+          "nonconformities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Nonconformity"
+            }
+          }
+        },
+        "required": [
+          "process_operation",
+          "material_usage",
+          "measurements",
+          "samples",
+          "test_reports",
+          "nonconformities"
+        ]
+      },
+      "FermentationFinish": {
+        "type": "object",
+        "description": "FermentationFinish",
+        "additionalProperties": false,
+        "properties": {
+          "finished_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "finished_at"
+        ]
+      },
+      "PressContext": {
+        "type": "object",
+        "description": "PressContext",
+        "additionalProperties": false,
+        "properties": {
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "measurements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            }
+          },
+          "test_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestReportDetails"
+            }
+          }
+        },
+        "required": [
+          "processing_card",
+          "batch",
+          "measurements",
+          "test_reports"
+        ]
+      },
+      "PressingCreate": {
+        "type": "object",
+        "description": "Фактические выходы по двум номенклатурам; wine_equipment_id — ёмкость виноматериала. Массы/объёмы не суммируются без согласованных единиц.",
+        "additionalProperties": false,
+        "properties": {
+          "equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          },
+          "wine_item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "wine_quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "wine_equipment_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "pomace_item_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "pomace_quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "equipment_id",
+          "started_at",
+          "finished_at",
+          "wine_item_id",
+          "wine_quantity",
+          "wine_equipment_id",
+          "pomace_item_id",
+          "pomace_quantity"
+        ]
+      },
+      "PressingResult": {
+        "type": "object",
+        "description": "PressingResult",
+        "additionalProperties": false,
+        "properties": {
+          "process_operation": {
+            "$ref": "#/components/schemas/ProcessOperation"
+          },
+          "wine_batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "pomace_batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "batch_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchLink"
+            }
+          },
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          }
+        },
+        "required": [
+          "process_operation",
+          "wine_batch",
+          "pomace_batch",
+          "batch_links",
+          "processing_card"
+        ]
+      },
+      "TransferCreate": {
+        "type": "object",
+        "description": "Для первой версии предлагается передача всей партии выжимки одним актом; частичная передача требует расширения модели.",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Количество в единице номенклатуры item.unit.",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "from_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "to_department_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "transferred_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "batch_id",
+          "quantity",
+          "from_department_id",
+          "to_department_id",
+          "transferred_at"
+        ]
+      },
+      "TransferConfirm": {
+        "type": "object",
+        "description": "TransferConfirm",
+        "additionalProperties": false,
+        "properties": {
+          "received_at": {
+            "type": "string",
+            "description": "Дата и время с часовым поясом.",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "received_at"
+        ]
+      },
+      "TransferResult": {
+        "type": "object",
+        "description": "TransferResult",
+        "additionalProperties": false,
+        "properties": {
+          "batch_transfer": {
+            "$ref": "#/components/schemas/BatchTransfer"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          },
+          "processing_card": {
+            "$ref": "#/components/schemas/ProcessingCard"
+          }
+        },
+        "required": [
+          "batch_transfer",
+          "batch",
+          "processing_card"
+        ]
+      },
+      "DirectoryEntry": {
+        "type": "object",
+        "description": "Минимальная запись внешнего справочника; техническое дополнение API, не новая ER-сущность.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "PomaceQuality": {
+        "type": "object",
+        "description": "Результат проверки качества выжимки; правила допуска и источник заключения согласуются с П3.",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "test_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestReportDetails"
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "batch_id",
+          "test_reports",
+          "ready",
+          "reasons"
+        ]
+      },
+      "TransferInboxEntry": {
+        "type": "object",
+        "description": "TransferInboxEntry",
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "type": "integer",
+            "description": "Идентификатор записи (проектное решение: int64).",
+            "format": "int64",
+            "minimum": 1
+          },
+          "batch_transfer": {
+            "$ref": "#/components/schemas/BatchTransfer"
+          },
+          "batch": {
+            "$ref": "#/components/schemas/Batch"
+          }
+        },
+        "required": [
+          "card_id",
+          "batch_transfer",
+          "batch"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "description": "Единый формат ошибок; details может быть пустым.",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
+        ],
+        "example": {
+          "code": "VALIDATION_ERROR",
+          "message": "Проверьте поля запроса",
+          "details": [
+            {
+              "field": "quantity",
+              "message": "Количество должно быть больше нуля"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Некорректный JSON, параметры или заголовки.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "BAD_REQUEST",
+              "message": "Некорректный JSON, параметры или заголовки.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Отсутствует или недействителен токен.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "UNAUTHORIZED",
+              "message": "Отсутствует или недействителен токен.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Недостаточно прав или ресурс вне зоны ответственности.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "FORBIDDEN",
+              "message": "Недостаточно прав или ресурс вне зоны ответственности.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Ресурс не найден.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "NOT_FOUND",
+              "message": "Ресурс не найден.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "CONFLICT",
+              "message": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "Нарушение бизнес-правил или ограничений полей.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "VALIDATION_ERROR",
+              "message": "Нарушение бизнес-правил или ограничений полей.",
+              "details": []
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Внутренняя ошибка сервера.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "INTERNAL_ERROR",
+              "message": "Внутренняя ошибка сервера.",
+              "details": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-flow-map": {
+    "1": [
+      "listAcceptedBatches",
+      "getAcceptedBatch",
+      "listItems"
+    ],
+    "2": [
+      "listTechCards",
+      "getTechCard"
+    ],
+    "3": [
+      "listEquipment",
+      "listProcessingCards",
+      "createProcessingCard",
+      "listOperators"
+    ],
+    "4": [
+      "listProcessingCards",
+      "getProcessingCard"
+    ],
+    "5": [
+      "listEquipment",
+      "getEquipmentReadiness"
+    ],
+    "6": [
+      "listTechCards",
+      "getTechCard",
+      "getProcessingCard"
+    ],
+    "7": [
+      "registerCrushing",
+      "listItems"
+    ],
+    "8": [
+      "getFermentationContext",
+      "startFermentation"
+    ],
+    "9": [
+      "listMaterials",
+      "startFermentation",
+      "registerMaterialUsage",
+      "listItems"
+    ],
+    "10": [
+      "listTechCards",
+      "getTechCard",
+      "getFermentationContext",
+      "startFermentation"
+    ],
+    "11": [
+      "getFermentationContext",
+      "getControlPlan"
+    ],
+    "12": [
+      "startFermentation",
+      "getFermentationJournal",
+      "registerMeasurement",
+      "finishFermentation"
+    ],
+    "13": [
+      "getFermentationJournal",
+      "registerSample",
+      "registerTestReport"
+    ],
+    "14": [
+      "getFermentationJournal",
+      "registerMeasurement",
+      "registerTestReport",
+      "listNonconformities"
+    ],
+    "15": [
+      "finishFermentation",
+      "authorizePressing"
+    ],
+    "16": [
+      "getPressingContext"
+    ],
+    "17": [
+      "registerPressing",
+      "getPressingResult",
+      "listItems"
+    ],
+    "18": [
+      "registerPressing",
+      "getPressingResult",
+      "listItems"
+    ],
+    "19": [
+      "listPomaceTransfers",
+      "createPomaceTransfer",
+      "getPomaceTransfer",
+      "confirmPomaceTransfer",
+      "listDepartments",
+      "getPomaceQuality",
+      "listIncomingPomaceTransfers"
+    ]
+  }
+}
