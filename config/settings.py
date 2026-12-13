@@ -22,16 +22,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env', interpolate=False)
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+def env_list(name, default=''):
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-_au35+7g*n0e7=#*ilf#0b%!dj2q9ry9e2cj$^qz((2s63ibu@'
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+SECRET_KEY = os.getenv('SECRET_KEY', '')
+if not SECRET_KEY.strip():
+    raise ImproperlyConfigured('Set SECRET_KEY. For local development run python init_env.py.')
 
-ALLOWED_HOSTS = []
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1')
+ALLOWED_HOSTS = env_list('ALLOWED_HOSTS')
 
 
 # Application definition
@@ -91,6 +91,7 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
+        'accounts.permissions.HasBusinessPermission',
     ),
 }
 
@@ -99,6 +100,7 @@ REST_FRAMEWORK = {
 # https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
 
 SIMPLE_JWT = {
+    'TOKEN_OBTAIN_SERIALIZER': 'accounts.serializers.LoginSerializer',
     'TOKEN_VERIFY_SERIALIZER': 'accounts.serializers.VerifySerializer',
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
@@ -112,13 +114,15 @@ SIMPLE_JWT = {
 # CORS
 # https://github.com/adamchainz/django-cors-headers
 
-if DEBUG:
+if DEBUG and 'CORS_ALLOWED_ORIGINS' not in os.environ:
     CORS_ALLOWED_ORIGINS = [
         'http://localhost:3000',
         'http://127.0.0.1:3000',
         'http://localhost:5173',
         'http://127.0.0.1:5173',
     ]
+else:
+    CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS')
 
 
 # Database
@@ -129,8 +133,7 @@ if DB_ENGINE == 'postgresql':
     for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD'):
         if not os.getenv(name):
             raise ImproperlyConfigured(
-                f'{name} is required for PostgreSQL. Copy .env.example to .env '
-                'and fill in the connection settings.'
+                f'{name} is required for PostgreSQL. Set it in .env or the environment.'
             )
 
     database = {

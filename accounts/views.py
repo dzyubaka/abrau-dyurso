@@ -18,6 +18,7 @@ class MeView(generics.RetrieveAPIView):
     """Профиль текущего пользователя."""
 
     serializer_class = UserSerializer
+    permission_classes = (permissions.IsAuthenticated,)
 
     def get_object(self):
         return self.request.user
@@ -25,6 +26,8 @@ class MeView(generics.RetrieveAPIView):
 
 class LogoutView(APIView):
     """Выход: добавляет refresh-токен в blacklist."""
+
+    permission_classes = (permissions.IsAuthenticated,)
 
     def post(self, request):
         serializer = TokenBlacklistSerializer(data=request.data)
