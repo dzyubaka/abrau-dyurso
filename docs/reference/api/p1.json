@@ -569,8 +569,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -656,9 +655,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -915,8 +911,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -986,9 +981,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -1267,8 +1259,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1342,9 +1333,6 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -1406,8 +1394,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1443,9 +1430,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -1719,8 +1703,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1796,9 +1779,6 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -1855,8 +1835,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1893,9 +1872,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -1952,8 +1928,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2006,9 +1981,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -2137,8 +2109,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2212,9 +2183,6 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -2268,8 +2236,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2358,9 +2325,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -2523,8 +2487,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2612,9 +2575,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -2871,8 +2831,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2938,9 +2897,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -3121,8 +3077,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -3188,9 +3143,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -5396,7 +5348,7 @@
       },
       "Error": {
         "type": "object",
-        "description": "Единый формат ошибок; details может быть пустым.",
+        "description": "Для ошибок полей укажите field и message для каждой причины. Для общих ошибок details — пустой массив.",
         "additionalProperties": false,
         "properties": {
           "code": {
@@ -5429,45 +5381,51 @@
           "code",
           "message",
           "details"
-        ],
-        "example": {
-          "code": "VALIDATION_ERROR",
-          "message": "Проверьте поля запроса",
-          "details": [
-            {
-              "field": "quantity",
-              "message": "Количество должно быть больше нуля"
-            }
-          ]
-        }
+        ]
       }
     },
     "responses": {
       "Error400": {
-        "description": "Некорректный JSON, параметры или заголовки.",
+        "description": "Некорректный JSON, параметры или заголовки (BAD_REQUEST) либо ошибки полей (VALIDATION_ERROR).",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
             },
-            "example": {
-              "code": "BAD_REQUEST",
-              "message": "Некорректный JSON, параметры или заголовки.",
-              "details": []
+            "examples": {
+              "badRequest": {
+                "value": {
+                  "code": "BAD_REQUEST",
+                  "message": "Некорректный JSON, параметры или заголовки.",
+                  "details": []
+                }
+              },
+              "validation": {
+                "value": {
+                  "code": "VALIDATION_ERROR",
+                  "message": "Проверьте заполнение полей.",
+                  "details": [
+                    {
+                      "field": "quantity",
+                      "message": "Количество должно быть больше нуля"
+                    }
+                  ]
+                }
+              }
             }
           }
         }
       },
       "Error401": {
-        "description": "Отсутствует или недействителен токен.",
+        "description": "Отсутствует токен (NOT_AUTHENTICATED) или токен недействителен (INVALID_TOKEN).",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "code": "UNAUTHORIZED",
-              "message": "Отсутствует или недействителен токен.",
+              "code": "NOT_AUTHENTICATED",
+              "message": "Требуется авторизация.",
               "details": []
             }
           }
@@ -5481,7 +5439,7 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "code": "FORBIDDEN",
+              "code": "PERMISSION_DENIED",
               "message": "Недостаточно прав или ресурс вне зоны ответственности.",
               "details": []
             }
@@ -5513,21 +5471,6 @@
             "example": {
               "code": "CONFLICT",
               "message": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
-              "details": []
-            }
-          }
-        }
-      },
-      "Error422": {
-        "description": "Нарушение бизнес-правил или ограничений полей.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "code": "VALIDATION_ERROR",
-              "message": "Нарушение бизнес-правил или ограничений полей.",
               "details": []
             }
           }

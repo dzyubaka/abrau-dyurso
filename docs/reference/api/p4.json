@@ -80,7 +80,6 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -117,7 +116,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -136,7 +134,7 @@
                 "type": "object",
                 "required": ["manager_id"],
                 "properties": {
-                  "manager_id": { "type": "integer", "description": "Идентификатор менеджера, ответственного за идею" }
+                  "manager_id": { "type": "integer", "format": "int64", "minimum": 1, "description": "Идентификатор менеджера, ответственного за идею" }
                 }
               }
             }
@@ -155,7 +153,6 @@
             "description": "Дубль идеи",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -189,7 +186,19 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
+          "409": {
+            "description": "Недопустимый переход из текущего статуса идеи",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" },
+                "example": {
+                  "code": "INVALID_STATUS_TRANSITION",
+                  "message": "Из текущего статуса идеи этот переход невозможен.",
+                  "details": []
+                }
+              }
+            }
+          },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -230,7 +239,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -267,7 +275,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -285,7 +292,7 @@
                 "type": "object",
                 "required": ["approved_by_id"],
                 "properties": {
-                  "approved_by_id": { "type": "integer" },
+                  "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -301,7 +308,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -340,7 +346,6 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -377,7 +382,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -419,7 +423,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -432,8 +435,8 @@
           { "$ref": "#/components/parameters/Page" },
           { "$ref": "#/components/parameters/Limit" },
           { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/ProjectStatus" } },
-          { "name": "manager_id", "in": "query", "schema": { "type": "integer" } },
-          { "name": "idea_id", "in": "query", "schema": { "type": "integer" } }
+          { "name": "manager_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+          { "name": "idea_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
         ],
         "responses": {
           "200": {
@@ -460,7 +463,6 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -497,7 +499,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -515,7 +516,7 @@
                 "type": "object",
                 "required": ["approved_by_id"],
                 "properties": {
-                  "approved_by_id": { "type": "integer" },
+                  "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -535,7 +536,6 @@
             "description": "Задание уже утверждено",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -553,7 +553,7 @@
                 "type": "object",
                 "required": ["approved_by_id"],
                 "properties": {
-                  "approved_by_id": { "type": "integer" },
+                  "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -573,7 +573,6 @@
             "description": "Решение уже утверждено",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -592,7 +591,7 @@
                 "type": "object",
                 "required": ["handed_over_by_id"],
                 "properties": {
-                  "handed_over_by_id": { "type": "integer" },
+                  "handed_over_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -612,7 +611,6 @@
             "description": "Комплект уже передан",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -657,7 +655,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -694,7 +691,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       },
@@ -750,7 +746,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -791,7 +786,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -832,7 +826,6 @@
             "description": "Рецептура утверждена и не может быть изменена",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -873,7 +866,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -881,7 +873,7 @@
     "/recipes/{recipeId}/components/{componentId}": {
       "parameters": [
         { "$ref": "#/components/parameters/RecipeId" },
-        { "name": "componentId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        { "name": "componentId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
       ],
       "put": {
         "tags": ["Recipes"],
@@ -899,7 +891,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       },
@@ -928,7 +919,7 @@
                 "type": "object",
                 "required": ["approved_by_id"],
                 "properties": {
-                  "approved_by_id": { "type": "integer" },
+                  "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -948,7 +939,6 @@
             "description": "Рецептура уже утверждена",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -989,7 +979,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1026,7 +1015,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1085,7 +1073,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1126,7 +1113,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1163,7 +1149,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1204,7 +1189,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1241,7 +1225,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1259,7 +1242,7 @@
                 "type": "object",
                 "required": ["approved_by_id"],
                 "properties": {
-                  "approved_by_id": { "type": "integer" },
+                  "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
                   "comment": { "type": "string", "nullable": true }
                 }
               }
@@ -1275,7 +1258,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1316,7 +1298,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1353,7 +1334,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1394,7 +1374,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1406,7 +1385,7 @@
         "parameters": [
           { "$ref": "#/components/parameters/Page" },
           { "$ref": "#/components/parameters/Limit" },
-          { "name": "project_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "project_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
           { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["draft", "submitted", "approved", "rejected", "implemented"] } }
         ],
         "responses": {
@@ -1434,7 +1413,6 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1471,7 +1449,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1512,7 +1489,6 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1525,7 +1501,7 @@
           { "$ref": "#/components/parameters/Page" },
           { "$ref": "#/components/parameters/Limit" },
           { "name": "object_type", "in": "query", "schema": { "$ref": "#/components/schemas/ApprovalObjectType" } },
-          { "name": "object_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "object_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
           { "name": "decision", "in": "query", "schema": { "type": "string", "enum": ["approved", "rejected", "pending"] } }
         ],
         "responses": {
@@ -1553,7 +1529,6 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1605,7 +1580,6 @@
             "description": "Решение уже принято",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -1615,7 +1589,7 @@
         "tags": ["ReferenceData"],
         "summary": "Справочник сотрудников",
         "parameters": [
-          { "name": "department_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "department_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
           { "name": "role", "in": "query", "schema": { "$ref": "#/components/schemas/UserRole" } }
         ],
         "responses": {
@@ -1661,7 +1635,7 @@
         "tags": ["ReferenceData"],
         "summary": "Партии сырья и материалов (поток 25)",
         "parameters": [
-          { "name": "item_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "item_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
           { "name": "status", "in": "query", "schema": { "type": "string" } }
         ],
         "responses": {
@@ -1707,7 +1681,7 @@
         "tags": ["ReferenceData"],
         "summary": "График ППР (потоки 11, 43)",
         "parameters": [
-          { "name": "equipment_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "equipment_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
           { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
           { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } }
         ],
@@ -1776,8 +1750,8 @@
         "tags": ["ReferenceData"],
         "summary": "Нормативы показателей (поток 33)",
         "parameters": [
-          { "name": "indicator_id", "in": "query", "schema": { "type": "integer" } },
-          { "name": "item_id", "in": "query", "schema": { "type": "integer" } }
+          { "name": "indicator_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+          { "name": "item_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
         ],
         "responses": {
           "200": {
@@ -1868,14 +1842,13 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "422": { "$ref": "#/components/responses/ValidationError" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
     },
     "/notifications/{notificationId}/read": {
       "parameters": [
-        { "name": "notificationId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        { "name": "notificationId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
       ],
       "patch": {
         "tags": ["Notifications"],
@@ -1958,8 +1931,8 @@
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "502": {
-            "description": "Ошибка интеграции с 1С:ERP",
+          "503": {
+            "description": "Временно недоступна интеграция с 1С:ERP",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -1971,8 +1944,8 @@
         "tags": ["Integrations"],
         "summary": "Остатки и партии из 1С:WMS (поток 25)",
         "parameters": [
-          { "name": "item_id", "in": "query", "schema": { "type": "integer" } },
-          { "name": "warehouse_id", "in": "query", "schema": { "type": "integer" } }
+          { "name": "item_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+          { "name": "warehouse_id", "in": "query", "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
         ],
         "responses": {
           "200": {
@@ -1985,8 +1958,8 @@
           },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "502": {
-            "description": "Ошибка интеграции с 1С:WMS",
+          "503": {
+            "description": "Временно недоступна интеграция с 1С:WMS",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
           },
           "500": { "$ref": "#/components/responses/InternalError" }
@@ -2006,23 +1979,39 @@
       "Page": { "name": "page", "in": "query", "description": "Номер страницы (с 1)", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
       "Limit": { "name": "limit", "in": "query", "description": "Размер страницы", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 20 } },
       "Sort": { "name": "sort", "in": "query", "description": "Поле сортировки, префикс `-` для убывания", "schema": { "type": "string", "example": "-received_on" } },
-      "IdeaId": { "name": "ideaId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "AssessmentId": { "name": "assessmentId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "MeetingId": { "name": "meetingId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "ProjectId": { "name": "projectId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "RequirementId": { "name": "requirementId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "RecipeId": { "name": "recipeId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "PrototypeId": { "name": "prototypeId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "LayoutId": { "name": "layoutId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "SampleId": { "name": "sampleId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "ReportId": { "name": "reportId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "RequestId": { "name": "requestId", "in": "path", "required": true, "schema": { "type": "integer" } },
-      "ApprovalId": { "name": "approvalId", "in": "path", "required": true, "schema": { "type": "integer" } }
+      "IdeaId": { "name": "ideaId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "AssessmentId": { "name": "assessmentId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "MeetingId": { "name": "meetingId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "ProjectId": { "name": "projectId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "RequirementId": { "name": "requirementId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "RecipeId": { "name": "recipeId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "PrototypeId": { "name": "prototypeId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "LayoutId": { "name": "layoutId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "SampleId": { "name": "sampleId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "ReportId": { "name": "reportId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "RequestId": { "name": "requestId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } },
+      "ApprovalId": { "name": "approvalId", "in": "path", "required": true, "schema": { "type": "integer", "format": "int64", "minimum": 1 } }
     },
     "responses": {
       "BadRequest": {
-        "description": "Неверный запрос",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+        "description": "Некорректный запрос (BAD_REQUEST) или ошибки полей (VALIDATION_ERROR)",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            },
+            "example": {
+              "code": "VALIDATION_ERROR",
+              "message": "Проверьте заполнение полей.",
+              "details": [
+                {
+                  "field": "status",
+                  "message": "Укажите допустимое значение статуса."
+                }
+              ]
+            }
+          }
+        }
       },
       "Unauthorized": {
         "description": "Не аутентифицирован",
@@ -2035,10 +2024,6 @@
       "NotFound": {
         "description": "Объект не найден",
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
-      },
-      "ValidationError": {
-        "description": "Ошибка валидации",
-        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" } } }
       },
       "InternalError": {
         "description": "Внутренняя ошибка",
@@ -2116,32 +2101,39 @@
       },
       "ErrorResponse": {
         "type": "object",
-        "required": ["code", "message"],
+        "description": "Для ошибок полей укажите field и message для каждой причины. Для общих ошибок details — пустой массив.",
+        "additionalProperties": false,
         "properties": {
-          "code": { "type": "string", "example": "NOT_FOUND" },
-          "message": { "type": "string", "example": "Объект не найден" },
-          "details": { "type": "string", "nullable": true },
-          "trace_id": { "type": "string", "nullable": true }
-        }
-      },
-      "ValidationErrorResponse": {
-        "allOf": [
-          { "$ref": "#/components/schemas/ErrorResponse" },
-          {
-            "type": "object",
-            "properties": {
-              "field_errors": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "field": { "type": "string" },
-                    "message": { "type": "string" }
-                  }
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
                 }
-              }
+              },
+              "required": [
+                "field",
+                "message"
+              ]
             }
           }
+        },
+        "required": [
+          "code",
+          "message",
+          "details"
         ]
       },
       "Pagination": {
@@ -2157,19 +2149,19 @@
         "type": "object",
         "required": ["idea_id", "idea_no", "received_on", "source", "title", "description", "category", "status"],
         "properties": {
-          "idea_id": { "type": "integer" },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "idea_no": { "type": "string", "example": "IDEA-2026-0001" },
           "received_on": { "type": "string", "format": "date" },
           "source": { "$ref": "#/components/schemas/IdeaSource" },
           "source_doc_ref": { "type": "string", "nullable": true },
-          "initiator_id": { "type": "integer", "nullable": true },
-          "initiator_department_id": { "type": "integer", "nullable": true },
+          "initiator_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
+          "initiator_department_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "title": { "type": "string", "maxLength": 200 },
           "description": { "type": "string", "maxLength": 5000 },
           "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
           "expected_result": { "type": "string", "maxLength": 1000, "nullable": true },
           "category": { "type": "string" },
-          "manager_id": { "type": "integer", "nullable": true },
+          "manager_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "status": { "$ref": "#/components/schemas/IdeaStatus" },
           "notified_on": { "type": "string", "format": "date-time", "nullable": true },
           "created_at": { "type": "string", "format": "date-time" },
@@ -2183,8 +2175,8 @@
           "received_on": { "type": "string", "format": "date" },
           "source": { "$ref": "#/components/schemas/IdeaSource" },
           "source_doc_ref": { "type": "string", "nullable": true },
-          "initiator_id": { "type": "integer", "nullable": true },
-          "initiator_department_id": { "type": "integer", "nullable": true },
+          "initiator_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
+          "initiator_department_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "title": { "type": "string", "maxLength": 200 },
           "description": { "type": "string", "maxLength": 5000 },
           "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
@@ -2200,7 +2192,7 @@
           "target_audience": { "type": "string", "maxLength": 500, "nullable": true },
           "expected_result": { "type": "string", "maxLength": 1000, "nullable": true },
           "category": { "type": "string" },
-          "manager_id": { "type": "integer", "nullable": true }
+          "manager_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "ProductIdeaPage": {
@@ -2218,16 +2210,16 @@
         "type": "object",
         "required": ["assessment_id", "idea_id", "author_id"],
         "properties": {
-          "assessment_id": { "type": "integer" },
-          "idea_id": { "type": "integer" },
+          "assessment_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "demand_note": { "type": "string" },
           "assortment_note": { "type": "string" },
           "production_note": { "type": "string" },
           "unit_cost": { "type": "number", "format": "decimal" },
           "duration_months": { "type": "integer" },
           "conclusion": { "type": "string" },
-          "author_id": { "type": "integer" },
-          "approved_by_id": { "type": "integer", "nullable": true },
+          "author_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "approved_on": { "type": "string", "format": "date", "nullable": true },
           "created_at": { "type": "string", "format": "date-time" }
         }
@@ -2242,7 +2234,7 @@
           "unit_cost": { "type": "number", "format": "decimal" },
           "duration_months": { "type": "integer" },
           "conclusion": { "type": "string" },
-          "author_id": { "type": "integer" }
+          "author_id": { "type": "integer", "format": "int64", "minimum": 1 }
         }
       },
       "IdeaAssessmentUpdate": {
@@ -2260,11 +2252,11 @@
         "type": "object",
         "required": ["meeting_id", "protocol_no", "meeting_date", "chair_id", "secretary_id", "status"],
         "properties": {
-          "meeting_id": { "type": "integer" },
+          "meeting_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "protocol_no": { "type": "string" },
           "meeting_date": { "type": "string", "format": "date" },
-          "chair_id": { "type": "integer" },
-          "secretary_id": { "type": "integer" },
+          "chair_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "secretary_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/MeetingStatus" },
           "decisions": { "type": "array", "items": { "$ref": "#/components/schemas/CommitteeDecision" } }
         }
@@ -2275,8 +2267,8 @@
         "properties": {
           "protocol_no": { "type": "string" },
           "meeting_date": { "type": "string", "format": "date" },
-          "chair_id": { "type": "integer" },
-          "secretary_id": { "type": "integer" },
+          "chair_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "secretary_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/MeetingStatus" }
         }
       },
@@ -2285,8 +2277,8 @@
         "properties": {
           "protocol_no": { "type": "string" },
           "meeting_date": { "type": "string", "format": "date" },
-          "chair_id": { "type": "integer" },
-          "secretary_id": { "type": "integer" },
+          "chair_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "secretary_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/MeetingStatus" }
         }
       },
@@ -2294,9 +2286,9 @@
         "type": "object",
         "required": ["decision_id", "meeting_id", "idea_id", "decision"],
         "properties": {
-          "decision_id": { "type": "integer" },
-          "meeting_id": { "type": "integer" },
-          "idea_id": { "type": "integer" },
+          "decision_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "meeting_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "decision": { "$ref": "#/components/schemas/CommitteeDecisionType" },
           "rationale": { "type": "string" }
         }
@@ -2305,7 +2297,7 @@
         "type": "object",
         "required": ["idea_id", "decision"],
         "properties": {
-          "idea_id": { "type": "integer" },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "decision": { "$ref": "#/components/schemas/CommitteeDecisionType" },
           "rationale": { "type": "string" }
         }
@@ -2325,18 +2317,18 @@
         "type": "object",
         "required": ["project_id", "project_no", "idea_id", "manager_id", "status"],
         "properties": {
-          "project_id": { "type": "integer" },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "project_no": { "type": "string" },
-          "idea_id": { "type": "integer" },
-          "decision_id": { "type": "integer" },
-          "manager_id": { "type": "integer" },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "decision_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "manager_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "cost_limit": { "type": "number", "format": "decimal" },
           "deadline": { "type": "string", "format": "date" },
-          "assignment_approved_by_id": { "type": "integer", "nullable": true },
+          "assignment_approved_by_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "assignment_approved_on": { "type": "string", "format": "date", "nullable": true },
           "release_approved_on": { "type": "string", "format": "date", "nullable": true },
           "handed_over_on": { "type": "string", "format": "date", "nullable": true },
-          "item_id": { "type": "integer", "nullable": true },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "status": { "$ref": "#/components/schemas/ProjectStatus" },
           "created_at": { "type": "string", "format": "date-time" },
           "updated_at": { "type": "string", "format": "date-time" }
@@ -2346,9 +2338,9 @@
         "type": "object",
         "required": ["idea_id", "decision_id", "manager_id"],
         "properties": {
-          "idea_id": { "type": "integer" },
-          "decision_id": { "type": "integer" },
-          "manager_id": { "type": "integer" },
+          "idea_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "decision_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "manager_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "cost_limit": { "type": "number", "format": "decimal" },
           "deadline": { "type": "string", "format": "date" }
         }
@@ -2356,11 +2348,11 @@
       "ProductProjectUpdate": {
         "type": "object",
         "properties": {
-          "manager_id": { "type": "integer" },
+          "manager_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "cost_limit": { "type": "number", "format": "decimal" },
           "deadline": { "type": "string", "format": "date" },
           "status": { "$ref": "#/components/schemas/ProjectStatus" },
-          "item_id": { "type": "integer", "nullable": true }
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "ProductProjectPage": {
@@ -2378,11 +2370,11 @@
         "type": "object",
         "required": ["requirement_id", "project_id", "req_type", "req_text"],
         "properties": {
-          "requirement_id": { "type": "integer" },
-          "project_id": { "type": "integer" },
+          "requirement_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "req_type": { "$ref": "#/components/schemas/RequirementType" },
           "req_text": { "type": "string" },
-          "basis_doc_id": { "type": "integer", "nullable": true },
+          "basis_doc_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "status": { "type": "string", "enum": ["draft", "under_review", "approved", "rejected"] },
           "created_at": { "type": "string", "format": "date-time" }
         }
@@ -2393,14 +2385,14 @@
         "properties": {
           "req_type": { "$ref": "#/components/schemas/RequirementType" },
           "req_text": { "type": "string" },
-          "basis_doc_id": { "type": "integer", "nullable": true }
+          "basis_doc_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "ProductRequirementUpdate": {
         "type": "object",
         "properties": {
           "req_text": { "type": "string" },
-          "basis_doc_id": { "type": "integer", "nullable": true },
+          "basis_doc_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "status": { "type": "string", "enum": ["draft", "under_review", "approved", "rejected"] }
         }
       },
@@ -2408,14 +2400,14 @@
         "type": "object",
         "required": ["recipe_id", "recipe_no", "version", "project_id", "status"],
         "properties": {
-          "recipe_id": { "type": "integer" },
+          "recipe_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "recipe_no": { "type": "string" },
           "version": { "type": "integer" },
-          "project_id": { "type": "integer" },
-          "item_id": { "type": "integer" },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/RecipeStatus" },
-          "developed_by_id": { "type": "integer" },
-          "approved_by_id": { "type": "integer", "nullable": true },
+          "developed_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "approved_on": { "type": "string", "format": "date", "nullable": true },
           "components": { "type": "array", "items": { "$ref": "#/components/schemas/RecipeComponent" } }
         }
@@ -2424,14 +2416,14 @@
         "type": "object",
         "required": ["developed_by_id"],
         "properties": {
-          "item_id": { "type": "integer" },
-          "developed_by_id": { "type": "integer" }
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "developed_by_id": { "type": "integer", "format": "int64", "minimum": 1 }
         }
       },
       "RecipeUpdate": {
         "type": "object",
         "properties": {
-          "item_id": { "type": "integer" },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/RecipeStatus" }
         }
       },
@@ -2439,9 +2431,9 @@
         "type": "object",
         "required": ["component_id", "recipe_id", "item_id", "quantity", "share_pct"],
         "properties": {
-          "component_id": { "type": "integer" },
-          "recipe_id": { "type": "integer" },
-          "item_id": { "type": "integer" },
+          "component_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "recipe_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "quantity": { "type": "number", "format": "decimal" },
           "share_pct": { "type": "number", "format": "decimal" }
         }
@@ -2450,7 +2442,7 @@
         "type": "object",
         "required": ["item_id", "quantity", "share_pct"],
         "properties": {
-          "item_id": { "type": "integer" },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "quantity": { "type": "number", "format": "decimal" },
           "share_pct": { "type": "number", "format": "decimal" }
         }
@@ -2459,13 +2451,13 @@
         "type": "object",
         "required": ["prototype_id", "project_id", "recipe_id", "version_no", "made_on", "status"],
         "properties": {
-          "prototype_id": { "type": "integer" },
-          "project_id": { "type": "integer" },
-          "recipe_id": { "type": "integer" },
+          "prototype_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "recipe_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "version_no": { "type": "integer" },
           "made_on": { "type": "string", "format": "date" },
-          "made_by_id": { "type": "integer" },
-          "equipment_id": { "type": "integer" },
+          "made_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "equipment_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "description": { "type": "string" },
           "status": { "$ref": "#/components/schemas/PrototypeStatus" }
         }
@@ -2474,17 +2466,17 @@
         "type": "object",
         "required": ["recipe_id", "made_on", "made_by_id"],
         "properties": {
-          "recipe_id": { "type": "integer" },
+          "recipe_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "made_on": { "type": "string", "format": "date" },
-          "made_by_id": { "type": "integer" },
-          "equipment_id": { "type": "integer" },
+          "made_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "equipment_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "description": { "type": "string" }
         }
       },
       "PrototypeUpdate": {
         "type": "object",
         "properties": {
-          "equipment_id": { "type": "integer" },
+          "equipment_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "description": { "type": "string" },
           "status": { "$ref": "#/components/schemas/PrototypeStatus" }
         }
@@ -2493,7 +2485,7 @@
         "type": "object",
         "required": ["prototype_id", "version_no", "made_on", "recipe"],
         "properties": {
-          "prototype_id": { "type": "integer" },
+          "prototype_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "version_no": { "type": "integer" },
           "made_on": { "type": "string", "format": "date" },
           "description": { "type": "string" },
@@ -2504,11 +2496,11 @@
         "type": "object",
         "required": ["remark_id", "prototype_id", "remark_type", "remark_text", "author_id", "status"],
         "properties": {
-          "remark_id": { "type": "integer" },
-          "prototype_id": { "type": "integer" },
+          "remark_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "prototype_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "remark_type": { "$ref": "#/components/schemas/RemarkType" },
           "remark_text": { "type": "string" },
-          "author_id": { "type": "integer" },
+          "author_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/RemarkStatus" }
         }
       },
@@ -2518,18 +2510,18 @@
         "properties": {
           "remark_type": { "$ref": "#/components/schemas/RemarkType" },
           "remark_text": { "type": "string" },
-          "author_id": { "type": "integer" }
+          "author_id": { "type": "integer", "format": "int64", "minimum": 1 }
         }
       },
       "PrototypeConclusion": {
         "type": "object",
         "required": ["conclusion_id", "prototype_id", "conclusion", "issued_on", "approved_by_id"],
         "properties": {
-          "conclusion_id": { "type": "integer" },
-          "prototype_id": { "type": "integer" },
+          "conclusion_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "prototype_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "conclusion": { "type": "string" },
           "issued_on": { "type": "string", "format": "date" },
-          "approved_by_id": { "type": "integer" },
+          "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "note": { "type": "string", "nullable": true }
         }
       },
@@ -2539,7 +2531,7 @@
         "properties": {
           "conclusion": { "type": "string" },
           "issued_on": { "type": "string", "format": "date" },
-          "approved_by_id": { "type": "integer" },
+          "approved_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "note": { "type": "string", "nullable": true }
         }
       },
@@ -2547,12 +2539,12 @@
         "type": "object",
         "required": ["layout_id", "project_id", "version", "designer_id", "status"],
         "properties": {
-          "layout_id": { "type": "integer" },
-          "project_id": { "type": "integer" },
+          "layout_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "version": { "type": "integer" },
           "label_text": { "type": "string" },
           "file_ref": { "type": "string" },
-          "designer_id": { "type": "integer" },
+          "designer_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/LayoutStatus" }
         }
       },
@@ -2562,7 +2554,7 @@
         "properties": {
           "label_text": { "type": "string" },
           "file_ref": { "type": "string" },
-          "designer_id": { "type": "integer" }
+          "designer_id": { "type": "integer", "format": "int64", "minimum": 1 }
         }
       },
       "PackageLayoutUpdate": {
@@ -2570,7 +2562,7 @@
         "properties": {
           "label_text": { "type": "string" },
           "file_ref": { "type": "string" },
-          "designer_id": { "type": "integer" },
+          "designer_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "status": { "$ref": "#/components/schemas/LayoutStatus" }
         }
       },
@@ -2578,11 +2570,11 @@
         "type": "object",
         "required": ["sample_id", "sample_no", "prototype_id", "sampled_at", "sampled_by_id"],
         "properties": {
-          "sample_id": { "type": "integer" },
+          "sample_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "sample_no": { "type": "string" },
-          "prototype_id": { "type": "integer" },
+          "prototype_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "sampled_at": { "type": "string", "format": "date-time" },
-          "sampled_by_id": { "type": "integer" },
+          "sampled_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "amount": { "type": "number", "format": "decimal" }
         }
       },
@@ -2591,7 +2583,7 @@
         "required": ["sampled_at", "sampled_by_id"],
         "properties": {
           "sampled_at": { "type": "string", "format": "date-time" },
-          "sampled_by_id": { "type": "integer" },
+          "sampled_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "amount": { "type": "number", "format": "decimal" }
         }
       },
@@ -2599,13 +2591,13 @@
         "type": "object",
         "required": ["report_id", "report_no", "sample_id", "report_type", "tested_on", "status"],
         "properties": {
-          "report_id": { "type": "integer" },
+          "report_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "report_no": { "type": "string" },
-          "sample_id": { "type": "integer" },
+          "sample_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "report_type": { "$ref": "#/components/schemas/TestReportType" },
           "tested_on": { "type": "string", "format": "date" },
-          "tester_id": { "type": "integer" },
-          "checked_by_id": { "type": "integer" },
+          "tester_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "checked_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "conclusion": { "type": "string" },
           "status": { "$ref": "#/components/schemas/TestReportStatus" },
           "results": { "type": "array", "items": { "$ref": "#/components/schemas/TestResult" } }
@@ -2617,15 +2609,15 @@
         "properties": {
           "report_type": { "$ref": "#/components/schemas/TestReportType" },
           "tested_on": { "type": "string", "format": "date" },
-          "tester_id": { "type": "integer" },
-          "checked_by_id": { "type": "integer" },
+          "tester_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "checked_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "conclusion": { "type": "string" }
         }
       },
       "TestReportUpdate": {
         "type": "object",
         "properties": {
-          "checked_by_id": { "type": "integer" },
+          "checked_by_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "conclusion": { "type": "string" },
           "status": { "$ref": "#/components/schemas/TestReportStatus" }
         }
@@ -2634,9 +2626,9 @@
         "type": "object",
         "required": ["result_id", "report_id", "indicator_id"],
         "properties": {
-          "result_id": { "type": "integer" },
-          "report_id": { "type": "integer" },
-          "indicator_id": { "type": "integer" },
+          "result_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "report_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "indicator_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "value_num": { "type": "number", "nullable": true },
           "value_text": { "type": "string", "nullable": true },
           "min_value": { "type": "number", "nullable": true },
@@ -2648,7 +2640,7 @@
         "type": "object",
         "required": ["indicator_id"],
         "properties": {
-          "indicator_id": { "type": "integer" },
+          "indicator_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "value_num": { "type": "number", "nullable": true },
           "value_text": { "type": "string", "nullable": true },
           "min_value": { "type": "number", "nullable": true },
@@ -2660,12 +2652,12 @@
         "type": "object",
         "required": ["request_id", "request_no", "project_id", "subject", "description", "initiator_id", "created_on", "status"],
         "properties": {
-          "request_id": { "type": "integer" },
+          "request_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "request_no": { "type": "string" },
-          "project_id": { "type": "integer" },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "subject": { "type": "string" },
           "description": { "type": "string" },
-          "initiator_id": { "type": "integer" },
+          "initiator_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "created_on": { "type": "string", "format": "date-time" },
           "status": { "$ref": "#/components/schemas/ChangeRequestStatus" }
         }
@@ -2674,10 +2666,10 @@
         "type": "object",
         "required": ["project_id", "subject", "description", "initiator_id"],
         "properties": {
-          "project_id": { "type": "integer" },
+          "project_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "subject": { "type": "string" },
           "description": { "type": "string" },
-          "initiator_id": { "type": "integer" }
+          "initiator_id": { "type": "integer", "format": "int64", "minimum": 1 }
         }
       },
       "ChangeRequestUpdate": {
@@ -2703,10 +2695,10 @@
         "type": "object",
         "required": ["approval_id", "object_type", "object_id", "employee_id", "decision"],
         "properties": {
-          "approval_id": { "type": "integer" },
+          "approval_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "object_type": { "$ref": "#/components/schemas/ApprovalObjectType" },
-          "object_id": { "type": "integer" },
-          "employee_id": { "type": "integer" },
+          "object_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "employee_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "approval_role": { "type": "string" },
           "decision": { "$ref": "#/components/schemas/ApprovalDecision" },
           "decided_at": { "type": "string", "format": "date-time", "nullable": true },
@@ -2718,8 +2710,8 @@
         "required": ["object_type", "object_id", "employee_id", "approval_role"],
         "properties": {
           "object_type": { "$ref": "#/components/schemas/ApprovalObjectType" },
-          "object_id": { "type": "integer" },
-          "employee_id": { "type": "integer" },
+          "object_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "employee_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "approval_role": { "type": "string" },
           "comment": { "type": "string", "nullable": true }
         }
@@ -2739,9 +2731,9 @@
         "type": "object",
         "required": ["employee_id", "full_name"],
         "properties": {
-          "employee_id": { "type": "integer" },
+          "employee_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "full_name": { "type": "string" },
-          "department_id": { "type": "integer" },
+          "department_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "department_name": { "type": "string" },
           "position": { "type": "string" },
           "roles": { "type": "array", "items": { "$ref": "#/components/schemas/UserRole" } }
@@ -2751,7 +2743,7 @@
         "type": "object",
         "required": ["item_id", "code", "name", "item_type", "unit"],
         "properties": {
-          "item_id": { "type": "integer" },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "code": { "type": "string" },
           "name": { "type": "string" },
           "item_type": { "type": "string", "enum": ["raw_material", "ingredient", "packaging", "finished_product"] },
@@ -2763,19 +2755,19 @@
         "type": "object",
         "required": ["batch_id", "batch_no", "item_id", "quantity", "status"],
         "properties": {
-          "batch_id": { "type": "integer" },
+          "batch_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "batch_no": { "type": "string" },
-          "item_id": { "type": "integer" },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "quantity": { "type": "number" },
           "status": { "type": "string" },
-          "warehouse_id": { "type": "integer", "nullable": true }
+          "warehouse_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "EquipmentRef": {
         "type": "object",
         "required": ["equipment_id", "inventory_no", "name", "equipment_type", "status"],
         "properties": {
-          "equipment_id": { "type": "integer" },
+          "equipment_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "inventory_no": { "type": "string" },
           "name": { "type": "string" },
           "equipment_type": { "type": "string" },
@@ -2788,8 +2780,8 @@
         "type": "object",
         "required": ["pm_item_id", "equipment_id", "planned_date", "status"],
         "properties": {
-          "pm_item_id": { "type": "integer" },
-          "equipment_id": { "type": "integer" },
+          "pm_item_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "equipment_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "planned_date": { "type": "string", "format": "date" },
           "status": { "type": "string" }
         }
@@ -2798,7 +2790,7 @@
         "type": "object",
         "required": ["doc_id", "doc_type", "doc_number", "title"],
         "properties": {
-          "doc_id": { "type": "integer" },
+          "doc_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "doc_type": { "type": "string", "enum": ["regulation", "law", "technical_regulation", "gost", "test_method"] },
           "doc_number": { "type": "string" },
           "title": { "type": "string" },
@@ -2809,20 +2801,20 @@
         "type": "object",
         "required": ["indicator_id", "code", "name", "unit"],
         "properties": {
-          "indicator_id": { "type": "integer" },
+          "indicator_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "code": { "type": "string" },
           "name": { "type": "string" },
           "unit": { "type": "string" },
-          "method_doc_id": { "type": "integer", "nullable": true }
+          "method_doc_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "IndicatorNormRef": {
         "type": "object",
         "required": ["norm_id", "indicator_id", "item_id"],
         "properties": {
-          "norm_id": { "type": "integer" },
-          "indicator_id": { "type": "integer" },
-          "item_id": { "type": "integer" },
+          "norm_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "indicator_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "item_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "min_value": { "type": "number", "nullable": true },
           "max_value": { "type": "number", "nullable": true }
         }
@@ -2831,31 +2823,31 @@
         "type": "object",
         "required": ["category_id", "name"],
         "properties": {
-          "category_id": { "type": "integer" },
+          "category_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "name": { "type": "string" },
-          "parent_id": { "type": "integer", "nullable": true }
+          "parent_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "WorkAdmissionRef": {
         "type": "object",
         "required": ["admission_id", "work_type", "admitted"],
         "properties": {
-          "admission_id": { "type": "integer" },
+          "admission_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "work_type": { "type": "string" },
           "admitted": { "type": "boolean" },
-          "employee_id": { "type": "integer", "nullable": true }
+          "employee_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "Notification": {
         "type": "object",
         "required": ["notification_id", "recipient_id", "subject", "message", "created_at"],
         "properties": {
-          "notification_id": { "type": "integer" },
-          "recipient_id": { "type": "integer" },
+          "notification_id": { "type": "integer", "format": "int64", "minimum": 1 },
+          "recipient_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "subject": { "type": "string" },
           "message": { "type": "string" },
           "object_type": { "type": "string", "nullable": true },
-          "object_id": { "type": "integer", "nullable": true },
+          "object_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true },
           "is_read": { "type": "boolean" },
           "created_at": { "type": "string", "format": "date-time" },
           "read_at": { "type": "string", "format": "date-time", "nullable": true }
@@ -2865,11 +2857,11 @@
         "type": "object",
         "required": ["recipient_id", "subject", "message"],
         "properties": {
-          "recipient_id": { "type": "integer" },
+          "recipient_id": { "type": "integer", "format": "int64", "minimum": 1 },
           "subject": { "type": "string" },
           "message": { "type": "string" },
           "object_type": { "type": "string", "nullable": true },
-          "object_id": { "type": "integer", "nullable": true }
+          "object_id": { "type": "integer", "format": "int64", "minimum": 1, "nullable": true }
         }
       },
       "NotificationPage": {

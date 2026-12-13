@@ -280,8 +280,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -348,9 +347,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -459,7 +455,7 @@
         ],
         "summary": "Зарегистрировать допуск партии к хранению",
         "operationId": "registerAdmissionCheck",
-        "description": "Партия в статусе on_control; протокол относится к пробе этой партии и имеет итоговый статус. Бэк присваивает check_type=admission, checked_by_id; decision=rejected переводит партию в rejected. Допуск без протокола — 422.",
+        "description": "Партия в статусе on_control; протокол относится к пробе этой партии и имеет итоговый статус. Бэк присваивает check_type=admission, checked_by_id; decision=rejected переводит партию в rejected. Допуск без протокола — 409.",
         "x-source-flows": [
           8
         ],
@@ -486,8 +482,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -542,9 +537,6 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -574,7 +566,7 @@
         ],
         "summary": "Учесть поступление партии",
         "operationId": "registerReceipt",
-        "description": "Требуется проверка admission с decision=admitted. Бэк присваивает op_no, op_type=receipt, employee_id; вычисляет expiry_date = дата поступления + item.shelf_life_days, устанавливает department_id склада и status=in_storage. Количество больше указанного в акте — 422; повторное поступление по акту — 409.",
+        "description": "Требуется проверка admission с decision=admitted. Бэк присваивает op_no, op_type=receipt, employee_id; вычисляет expiry_date = дата поступления + item.shelf_life_days, устанавливает department_id склада и status=in_storage. Количество больше указанного в акте — 409; повторное поступление по акту — 409.",
         "x-source-flows": [
           9
         ],
@@ -601,8 +593,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -665,9 +656,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -1498,7 +1486,7 @@
         ],
         "summary": "Разместить партию в месте хранения",
         "operationId": "registerPlacement",
-        "description": "Партия in_storage с неразмещённым остатком; место соответствует номенклатуре и вместимости. Бэк присваивает op_no, op_type=placement, employee_id и пересчитывает status места (occupied). Превышение неразмещённого остатка или вместимости — 422.",
+        "description": "Партия in_storage с неразмещённым остатком; место соответствует номенклатуре и вместимости. Бэк присваивает op_no, op_type=placement, employee_id и пересчитывает status места (occupied). Превышение неразмещённого остатка или вместимости — 409.",
         "x-source-flows": [
           12,
           13,
@@ -1527,8 +1515,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1594,9 +1581,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -1815,8 +1799,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -1867,9 +1850,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -2030,8 +2010,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2095,9 +2074,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -2481,8 +2457,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2576,9 +2551,6 @@
           "409": {
             "$ref": "#/components/responses/Error409"
           },
-          "422": {
-            "$ref": "#/components/responses/Error422"
-          },
           "500": {
             "$ref": "#/components/responses/Error500"
           }
@@ -2640,8 +2612,7 @@
             "description": "Уникальный ключ повтора запроса; тот же ключ и тело возвращают исходный результат, иной payload — 409.",
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 128
+              "format": "uuid"
             }
           }
         ],
@@ -2723,9 +2694,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "422": {
-            "$ref": "#/components/responses/Error422"
           },
           "500": {
             "$ref": "#/components/responses/Error500"
@@ -5484,7 +5452,7 @@
       },
       "Error": {
         "type": "object",
-        "description": "Единый формат ошибок; details может быть пустым.",
+        "description": "Для ошибок полей укажите field и message для каждой причины. Для общих ошибок details — пустой массив.",
         "additionalProperties": false,
         "properties": {
           "code": {
@@ -5517,45 +5485,51 @@
           "code",
           "message",
           "details"
-        ],
-        "example": {
-          "code": "VALIDATION_ERROR",
-          "message": "Проверьте поля запроса",
-          "details": [
-            {
-              "field": "quantity",
-              "message": "Количество должно быть больше нуля"
-            }
-          ]
-        }
+        ]
       }
     },
     "responses": {
       "Error400": {
-        "description": "Некорректный JSON, параметры или заголовки.",
+        "description": "Некорректный JSON, параметры или заголовки (BAD_REQUEST) либо ошибки полей (VALIDATION_ERROR).",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
             },
-            "example": {
-              "code": "BAD_REQUEST",
-              "message": "Некорректный JSON, параметры или заголовки.",
-              "details": []
+            "examples": {
+              "badRequest": {
+                "value": {
+                  "code": "BAD_REQUEST",
+                  "message": "Некорректный JSON, параметры или заголовки.",
+                  "details": []
+                }
+              },
+              "validation": {
+                "value": {
+                  "code": "VALIDATION_ERROR",
+                  "message": "Проверьте заполнение полей.",
+                  "details": [
+                    {
+                      "field": "quantity",
+                      "message": "Количество должно быть больше нуля"
+                    }
+                  ]
+                }
+              }
             }
           }
         }
       },
       "Error401": {
-        "description": "Отсутствует или недействителен токен.",
+        "description": "Отсутствует токен (NOT_AUTHENTICATED) или токен недействителен (INVALID_TOKEN).",
         "content": {
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "code": "UNAUTHORIZED",
-              "message": "Отсутствует или недействителен токен.",
+              "code": "NOT_AUTHENTICATED",
+              "message": "Требуется авторизация.",
               "details": []
             }
           }
@@ -5569,7 +5543,7 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "code": "FORBIDDEN",
+              "code": "PERMISSION_DENIED",
               "message": "Недостаточно прав или ресурс вне зоны ответственности.",
               "details": []
             }
@@ -5601,21 +5575,6 @@
             "example": {
               "code": "CONFLICT",
               "message": "Конфликт состояния, дублирование, неподтверждённая готовность или блокировка.",
-              "details": []
-            }
-          }
-        }
-      },
-      "Error422": {
-        "description": "Нарушение бизнес-правил или ограничений полей.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "code": "VALIDATION_ERROR",
-              "message": "Нарушение бизнес-правил или ограничений полей.",
               "details": []
             }
           }

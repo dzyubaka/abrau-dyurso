@@ -52,7 +52,7 @@ Django подключается как `abrau`. Эта роль владеет �
 ```sh
 python manage.py check --database default
 python manage.py migrate
-python manage.py test accounts
+python manage.py test
 python manage.py runserver
 ```
 

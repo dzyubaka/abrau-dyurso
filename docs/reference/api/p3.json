@@ -39,7 +39,7 @@
       }
     },
     "required_fields": "поля NOT NULL в ER-модели обязательны в POST/PUT",
-    "ids": "целые числа (INT UNSIGNED)",
+    "ids": "Положительные целые числа (integer, int64). В PostgreSQL — bigint. Технические идентификаторы запросов и ключи идемпотентности — UUID.",
     "enums": {
       "batch.status": ["в переработке", "на контроле", "на удержании", "разрешена к выпуску", "на хранении", "выдана со склада", "срок хранения истёк", "передана", "израсходована"],
       "batch_release.decision": ["разрешить выпуск", "удержать", "снять удержание"],
@@ -86,15 +86,11 @@
       }
     },
     "error": {
-      "error": {
-        "code": "string",
-        "message": "string",
-        "details": [
-          { "field": "string", "issue": "string", "value": "any" }
-        ],
-        "request_id": "uuid",
-        "timestamp": "ISO 8601"
-      }
+      "code": "string",
+      "message": "string",
+      "details": [
+        { "field": "string", "message": "string" }
+      ]
     }
   },
   "auth": {
@@ -152,7 +148,7 @@
     },
     "access_restrictions": {
       "department_scope": "сотрудник видит объекты своего подразделения, кроме admin/quality_head",
-      "personal_data_ot": "поля injured_id, description доступны только ohs_engineer, admin, quality_head; остальным — 403 ACCESS_DENIED"
+      "personal_data_ot": "поля injured_id, description доступны только ohs_engineer, admin, quality_head; остальным — 403 PERMISSION_DENIED"
     }
   },
   "errors": {
@@ -162,37 +158,42 @@
       "202": "Accepted — асинхронная операция (+ Location: /v1/jobs/{id})",
       "204": "No Content — успешное удаление",
       "304": "Not Modified — кэш справочника актуален",
-      "400": "Bad Request — синтаксическая ошибка",
+      "400": "Bad Request — некорректный запрос или ошибка полей",
       "401": "Unauthorized — нет/просрочен токен",
       "403": "Forbidden — недостаточно прав",
       "404": "Not Found — объект не найден",
+      "405": "Method Not Allowed — метод не поддерживается",
       "409": "Conflict — нарушение уникальности/бизнес-правила",
-      "422": "Unprocessable Entity — ошибка валидации",
       "429": "Too Many Requests — rate limit",
       "500": "Internal Server Error",
       "503": "Service Unavailable — перегрузка/обслуживание"
     },
     "application_codes": {
-      "VALIDATION_ERROR": { "http": 422, "description": "Нарушены правила полей (обязательность, диапазон, формат)" },
+      "BAD_REQUEST": { "http": 400, "description": "Некорректный запрос" },
+      "NOT_AUTHENTICATED": { "http": 401, "description": "Требуется авторизация" },
+      "INVALID_TOKEN": { "http": 401, "description": "Токен недействителен или просрочен" },
+      "AUTHENTICATION_FAILED": { "http": 401, "description": "Неверные учётные данные" },
+      "METHOD_NOT_ALLOWED": { "http": 405, "description": "Метод не поддерживается" },
+      "CONFLICT": { "http": 409, "description": "Конфликт с текущим состоянием" },
+      "SERVICE_UNAVAILABLE": { "http": 503, "description": "Сервис временно недоступен" },
+      "VALIDATION_ERROR": { "http": 400, "description": "Нарушены правила полей (обязательность, диапазон, формат)" },
       "NOT_FOUND": { "http": 404, "description": "Объект не существует" },
       "DUPLICATE_KEY": { "http": 409, "description": "Нарушение UNIQUE (batch_no, report_no)" },
       "FOREIGN_KEY_VIOLATION": { "http": 409, "description": "Ссылка на несуществующий объект" },
       "INVALID_STATUS_TRANSITION": { "http": 409, "description": "Недопустимый переход статуса" },
       "NONCONFORMITY_OPEN": { "http": 409, "description": "Попытка выпустить партию с открытым несоответствием" },
-      "ACCESS_DENIED": { "http": 403, "description": "Нет прав на объект/поле" },
-      "RATE_LIMITED": { "http": 429, "description": "Превышен лимит запросов" },
+      "PERMISSION_DENIED": { "http": 403, "description": "Нет прав на объект/поле" },
+      "THROTTLED": { "http": 429, "description": "Превышен лимит запросов" },
       "STALE_VERSION": { "http": 409, "description": "Конфликт оптимистичной блокировки (If-Match)" },
       "INTERNAL_ERROR": { "http": 500, "description": "Внутренняя ошибка" }
     },
     "example_validation_error": {
-      "error": {
-        "code": "VALIDATION_ERROR",
-        "message": "Ошибка валидации полей",
-        "details": [
-          { "field": "min_value", "issue": "GREATER_THAN_MAX", "value": 10.5, "max_value": 9.0 },
-          { "field": "indicator_id", "issue": "REQUIRED" }
-        ]
-      }
+      "code": "VALIDATION_ERROR",
+      "message": "Проверьте заполнение полей.",
+      "details": [
+        { "field": "min_value", "message": "Минимум не может превышать максимум." },
+        { "field": "indicator_id", "message": "Обязательное поле." }
+      ]
     }
   },
   "endpoints": {
@@ -245,7 +246,7 @@
     ]
   },
   "business_rules": {
-    "chk_sample_basis": "либо batch_id, либо prototype_id обязателен (иначе 422 VALIDATION_ERROR)",
+    "chk_sample_basis": "либо batch_id, либо prototype_id обязателен (иначе 400 VALIDATION_ERROR)",
     "batch_release_atomicity": "POST /batch-releases + смена batch.status + запись в audit_log — одна транзакция",
     "sanitation_equipment_status": "PATCH /sanitations/{id}/check меняет equipment.status атомарно; ready_status=запрещено → equipment.status=запрещено к использованию",
     "work_admission_rule": "admitted=true допустимо только если briefing_ok, training_ok, exam_ok, internship_ok = true",
@@ -266,7 +267,7 @@
     "rate_limiting": {
       "per_user_per_min": 100,
       "per_ip_per_min": 1000,
-      "response": "429 RATE_LIMITED + Retry-After: 60"
+      "response": "429 THROTTLED + Retry-After: 60"
     },
     "caching": {
       "reference_data": "Cache-Control: public, max-age=300 + ETag (control_points, indicator_norms, normative_docs)",

@@ -1,8 +1,8 @@
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
-from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenBlacklistSerializer
 
 from .serializers import RegisterSerializer, UserSerializer
 
@@ -27,19 +27,10 @@ class LogoutView(APIView):
     """Выход: добавляет refresh-токен в blacklist."""
 
     def post(self, request):
-        refresh = request.data.get('refresh')
-        if not refresh:
-            return Response(
-                {'detail': 'Не передан refresh-токен.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
+        serializer = TokenBlacklistSerializer(data=request.data)
         try:
-            RefreshToken(refresh).blacklist()
-        except TokenError:
-            return Response(
-                {'detail': 'Недействительный или уже отозванный токен.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            raise InvalidToken() from exc
 
         return Response(status=status.HTTP_204_NO_CONTENT)

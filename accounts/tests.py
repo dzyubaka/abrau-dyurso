@@ -47,8 +47,17 @@ class AuthAPITests(APITestCase):
             },
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('email', response.data)
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'DUPLICATE_KEY')
+        self.assertEqual(response.data['details'][0]['field'], 'email')
+
+    def test_register_rejects_duplicate_username(self):
+        response = self.client.post(reverse('register'), {
+            'username': 'alice', 'email': 'new@example.com', 'password': self.password,
+        })
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.data['code'], 'DUPLICATE_KEY')
+        self.assertEqual(response.data['details'][0]['field'], 'username')
 
     def test_register_rejects_weak_password(self):
         response = self.client.post(
@@ -57,7 +66,8 @@ class AuthAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('password', response.data)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.assertEqual(response.data['details'][0]['field'], 'password')
 
     def test_login_returns_token_pair(self):
         response = self.login()
@@ -73,11 +83,15 @@ class AuthAPITests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.data['code'], 'AUTHENTICATION_FAILED')
 
     def test_me_requires_authentication(self):
         response = self.client.get(reverse('me'))
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.data['code'], 'NOT_AUTHENTICATED')
+        self.assertEqual(response.data['details'], [])
+        self.assertIn('Bearer', response['WWW-Authenticate'])
 
     def test_me_returns_current_user(self):
         access = self.login().data['access']
@@ -99,6 +113,10 @@ class AuthAPITests(APITestCase):
         self.client.force_authenticate(None)
         refresh_response = self.client.post(reverse('token_refresh'), {'refresh': refresh})
         self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(refresh_response.data['code'], 'INVALID_TOKEN')
+        verify = self.client.post(reverse('token_verify'), {'token': refresh})
+        self.assertEqual(verify.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(verify.data['code'], 'INVALID_TOKEN')
 
     def test_logout_without_refresh_token_fails(self):
         self.client.force_authenticate(self.user)
@@ -106,6 +124,14 @@ class AuthAPITests(APITestCase):
         response = self.client.post(reverse('logout'), {})
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+        self.assertEqual(response.data['details'][0]['field'], 'refresh')
+
+    def test_logout_invalid_refresh_token(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(reverse('logout'), {'refresh': 'invalid'})
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.data['code'], 'INVALID_TOKEN')
 
     def test_cors_preflight_allows_frontend_origin(self):
         response = self.client.options(
