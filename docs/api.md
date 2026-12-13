@@ -1,6 +1,6 @@
 # API для фронтенда
 
-В Django работают маршруты аутентификации. Для бизнес-модулей ниже зафиксированы соглашения перед разработкой. [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
+Через API можно войти в систему и получить [справочники, партии и акты передачи](#справочники-партии-и-акты-передачи). [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
 
 ## Аутентификация
 
@@ -75,14 +75,55 @@ API принимает JSON. Для защищённых запросов пер
 
 В П2 UUID оборудования и работ заменены числами. В П3 запись `INT UNSIGNED` заменена на `int64`. Для технического `event_id` события П2 и заголовков `X-Request-ID` и `Idempotency-Key` используем UUID там, где они предусмотрены контрактом. Повторная отправка с тем же ключом и содержимым не создаёт вторую запись, с другим содержимым даёт `409`.
 
+## Справочники, партии и акты передачи
+
+Передай `Authorization: Bearer <access>`. Успешный `GET` возвращает `200` и массив объектов, для отдельной партии — один объект. Десятичные значения приходят строками, время — в UTC. Примеры ID условные.
+
+| Метод и путь | Право | Поля ответа |
+| --- | --- | --- |
+| `GET /api/v1/departments/` | `core.view_department` | `id`, `code`, `name`, `dept_type`, `parent_id` |
+| `GET /api/v1/employees/` | `core.view_employee` | `id`, `personnel_no`, `full_name`, `position`, `department_id`, `is_active` |
+| `GET /api/v1/items/` | `core.view_item` | `id`, `code`, `name`, `item_type`, `unit`, `shelf_life_days`, `is_active` |
+| `GET /api/v1/equipment/` | `core.view_equipment` | `id`, `inventory_no`, `name`, `equipment_type`, `model`, `manufacturer`, `serial_no`, `commissioned_on`, `department_id`, `capacity`, `capacity_unit`, `is_measuring`, `calibration_interval_m`, `status` |
+| `GET /api/v1/normative-docs/` | `core.view_normativedocument` | `id`, `doc_type`, `doc_number`, `title`, `version`, `approved_on`, `approved_by_id`, `status`, `file_ref` |
+| `GET /api/v1/batches/`, `GET /api/v1/batches/{id}/` | `core.view_batch` | Партия и её прямые связи, см. пример ниже |
+| `GET /api/v1/batch-transfers/` | `core.view_batchtransfer` | Акты передачи, см. пример ниже |
+
+Для списка партий можно указать точный номер `batch_no`, статус `status` или оба фильтра. Например, `GET /api/v1/batches/?status=accepted` выбирает принятые партии. Если совпадений нет, приходит `[]`. Запрос отдельной партии с несуществующим ID даёт `404 NOT_FOUND`.
+
+Пример ответа на `GET /api/v1/batches/?batch_no=CORE-OIL-01`
+
+```json
+[{
+  "id": 3, "batch_no": "CORE-OIL-01", "item_id": 3, "quantity": "12.000",
+  "harvest_year": 2026, "created_at": "2026-09-10T09:00:00Z",
+  "equipment_id": null, "department_id": 4, "expiry_date": null, "status": "transferred",
+  "incoming_links": [{"id": 2, "batch_no": "CORE-SEED-01"}],
+  "outgoing_links": []
+}]
+```
+
+В `incoming_links` указаны исходные партии, в `outgoing_links` — полученные. Значение `id` относится к соседней партии. Открой `GET /api/v1/batches/2/`, чтобы увидеть косточки и ссылку на масло в `outgoing_links`.
+
+Пример ответа на `GET /api/v1/batch-transfers/`. Сопоставь `batch_id` с `id` партии. До подтверждения приёмки поля `received_by_id` и `received_at` пусты (`null`).
+
+```json
+[{
+  "id": 1, "act_no": "CORE-ACT-01", "batch_id": 3, "quantity": "12.000",
+  "from_department_id": 1, "to_department_id": 4,
+  "transferred_at": "2026-09-10T10:00:00Z", "transferred_by_id": 1,
+  "received_at": "2026-09-10T11:00:00Z", "received_by_id": 2
+}]
+```
+
 ## Общие ресурсы бизнес-модулей
 
-Ниже приведены соглашения для разработки. Эти маршруты ещё не реализованы. Для новых вызовов используем префикс `/api/v1/`, завершающий слеш и поля в `snake_case`. В таблице приведены пути относительно префикса. Вход остаётся на `/api/auth/`, включая обновление через `token/refresh/`. Вариант П3 с базой `/v1` и отдельными вызовами входа в прототипе не используем.
+Общие справочники, партии и акты доступны для чтения. Маршруты П2 и П3 запланированы. Для новых вызовов используем префикс `/api/v1/`, завершающий слеш и поля в `snake_case`. В таблице приведены пути относительно префикса. Вход остаётся на `/api/auth/`, включая обновление через `token/refresh/`. Вариант П3 с базой `/v1` и отдельными вызовами входа в прототипе не используем.
 
 | Кто отвечает за данные | Общие маршруты | Как используют другие модули |
 | --- | --- | --- |
-| Ядро | `departments/`, `employees/`, `items/`, `equipment/`, `normative-docs/` | Один справочник для всех процессов. Для П4 отдельные копии под `ref/` не создаём |
-| Ядро | `batches/?batch_no=...`, `batches/{id}/`, `batch-transfers/` | П1 и П5 выбирают партии фильтрами, в том числе `batches/?status=accepted` вместо `accepted-batches`. Происхождение фиксирует связь партий, передачу той же партии — акт |
+| Общие данные (`core`) | `departments/`, `employees/`, `items/`, `equipment/`, `normative-docs/` | Один справочник для всех процессов. Для П4 отдельные копии под `ref/` не создаём |
+| Общие данные (`core`) | `batches/?batch_no=...`, `batches/{id}/`, `batch-transfers/` | П1 и П5 выбирают партии фильтрами, в том числе `batches/?status=accepted` вместо `accepted-batches`. Происхождение фиксирует связь партий, передачу той же партии — акт |
 | П2 | `equipment/{id}/readiness/`, `downtimes/` | П1 проверяет готовность, П3 передаёт санитарный результат. Журнал простоев общий для П2 и П3 |
 | П3 | `samples/`, `test-reports/`, `test-reports/{id}/results/`, `measurements/` | П4 ссылается на образец через `prototype_id`, П1 и П5 на партию через `batch_id`. Протокол создаём с `sample_id` |
 | П3 | `nonconformities/`, `batch-releases/`, `batches/{id}/release-decision/` | П1 и П5 передают сигналы с указанием источника. П5 читает действующее решение ОТК |
