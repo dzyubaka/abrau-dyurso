@@ -10,11 +10,16 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env', interpolate=False)
 
 
 # Quick-start development settings - unsuitable for production
@@ -116,12 +121,32 @@ if DEBUG:
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
+DB_ENGINE = os.getenv('DB_ENGINE', 'postgresql')
+if DB_ENGINE == 'postgresql':
+    for name in ('DB_NAME', 'DB_USER', 'DB_PASSWORD'):
+        if not os.getenv(name):
+            raise ImproperlyConfigured(
+                f'{name} is required for PostgreSQL. Copy .env.example to .env '
+                'and fill in the connection settings.'
+            )
+
+    database = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ['DB_NAME'],
+        'USER': os.environ['DB_USER'],
+        'PASSWORD': os.environ['DB_PASSWORD'],
+        'HOST': os.getenv('DB_HOST', '127.0.0.1'),
+        'PORT': os.getenv('DB_PORT', '5432'),
+    }
+elif DB_ENGINE == 'sqlite':
+    database = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
-}
+else:
+    raise ImproperlyConfigured('DB_ENGINE must be postgresql or sqlite')
+
+DATABASES = {'default': database}
 
 
 # Password validation

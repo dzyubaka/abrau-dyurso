@@ -3,3 +3,8 @@ django-cors-headers==4.9.0
 djangorestframework==3.18.3
 djangorestframework-simplejwt==5.5.1
 PyJWT==2.15.1
+psycopg[binary]==3.3.10
+python-dotenv==1.2.4
+asgiref==3.13.0
+sqlparse==0.6.1
+tzdata==2026.6; sys_platform == "win32"
