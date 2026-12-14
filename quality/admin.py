@@ -6,10 +6,6 @@ admin.site.register([
     models.Indicator,
     models.ControlPoint,
     models.IndicatorNorm,
-    models.Sample,
-    models.TestReport,
-    models.TestResult,
-    models.Measurement,
     models.Nonconformity,
     models.NonconformityBatch,
     models.NCDecision,
@@ -22,3 +18,17 @@ admin.site.register([
     models.Incident,
     models.IncidentNotice,
 ])
+
+
+@admin.register(models.Sample, models.TestReport, models.TestResult, models.Measurement)
+class LaboratoryRecordAdmin(admin.ModelAdmin):
+    """Запись и подпись проходят через API с проверкой норм и автора."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -22,7 +22,7 @@ ROLE_PERMISSIONS = {
 }
 
 
-def create_roles(using, apps=django_apps, **kwargs):
+def create_roles(using, apps=django_apps, *, app_label='core', roles=ROLE_PERMISSIONS, **kwargs):
     """Создаём группы после стандартных прав Django, сохраняя ручные назначения."""
     try:
         Group = apps.get_model('auth', 'Group')
@@ -30,19 +30,19 @@ def create_roles(using, apps=django_apps, **kwargs):
     except LookupError:
         return
 
-    required = {code for codes in ROLE_PERMISSIONS.values() for code in codes}
+    required = {code for codes in roles.values() for code in codes}
     permissions = {
         permission.codename: permission
         for permission in Permission.objects.using(using).filter(
-            content_type__app_label='core', codename__in=required,
+            content_type__app_label=app_label, codename__in=required,
         )
     }
     if required != permissions.keys():
-        # При частичной миграции приложения core доступны ещё не все модели.
+        # При частичной миграции доступны ещё не все модели.
         return
 
     with transaction.atomic(using=using):
-        for name, codes in ROLE_PERMISSIONS.items():
+        for name, codes in roles.items():
             group, created = Group.objects.using(using).get_or_create(name=name)
             if created:
                 group.permissions.add(*(permissions[code] for code in codes))

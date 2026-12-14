@@ -131,6 +131,10 @@ class Sample(models.Model):
 
 
 class TestReport(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'Черновик'
+        SIGNED = 'signed', 'Подписан'
+
     report_no = models.CharField('Номер протокола', max_length=30, unique=True)
     sample = models.ForeignKey(
         'Sample',
@@ -155,12 +159,13 @@ class TestReport(models.Model):
         blank=True,
     )
     conclusion = models.CharField('Заключение', max_length=30, null=True, blank=True)
-    status = models.CharField('Статус', max_length=20)
+    status = models.CharField('Статус', max_length=20, choices=Status, default=Status.DRAFT)
 
     class Meta:
         db_table = 'test_report'
         verbose_name = 'Протокол испытаний'
         verbose_name_plural = 'Протоколы испытаний'
+        permissions = [('sign_testreport', 'Подписывать протоколы испытаний')]
 
     def __str__(self):
         return self.report_no
