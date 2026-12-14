@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from core.models import Batch
 
-from . import laboratory, models
+from . import laboratory, models, releases
 
 
 def related_id(source, queryset, *, write_only=False):
@@ -109,3 +109,65 @@ class TestReportSerializer(serializers.ModelSerializer):
             'tester_id', 'status', 'conclusion', 'checked_by_id', 'results',
         )
         read_only_fields = ('tester_id', 'status', 'conclusion', 'checked_by_id')
+
+
+class NonconformityFilters(serializers.Serializer):
+    batch_id = serializers.IntegerField(min_value=1)
+    status = serializers.ChoiceField(choices=('open', 'открыто', 'signal', 'closed'), required=False)
+
+
+class NonconformitySerializer(serializers.ModelSerializer):
+    batch_id = serializers.IntegerField(min_value=1)
+    test_report_id = serializers.PrimaryKeyRelatedField(
+        source='test_report', queryset=models.TestReport.objects.filter(status='signed'),
+        pk_field=serializers.IntegerField(min_value=1), required=False, allow_null=True,
+    )
+    measurement_id = serializers.PrimaryKeyRelatedField(
+        source='measurement', queryset=models.Measurement.objects.all(),
+        pk_field=serializers.IntegerField(min_value=1), required=False, allow_null=True,
+    )
+
+    class Meta:
+        model = models.Nonconformity
+        fields = (
+            'id', 'batch_id', 'nc_no', 'detected_at', 'detected_by_id', 'source',
+            'test_report_id', 'measurement_id', 'description', 'status',
+        )
+        read_only_fields = ('detected_at', 'detected_by_id', 'status')
+
+    def validate(self, attrs):
+        report = attrs.get('test_report')
+        measurement = attrs.get('measurement')
+        if report and report.sample.batch_id != attrs['batch_id']:
+            raise serializers.ValidationError({'test_report_id': 'Протокол другой партии.'})
+        if measurement and measurement.batch_id != attrs['batch_id']:
+            raise serializers.ValidationError({'measurement_id': 'Замер другой партии.'})
+        return attrs
+
+    def create(self, validated_data):
+        return releases.register_case(**validated_data)
+
+
+class CloseCaseSerializer(serializers.Serializer):
+    done_note = serializers.CharField(max_length=500)
+
+
+class BatchReleaseSerializer(serializers.ModelSerializer):
+    batch_id = serializers.IntegerField(min_value=1)
+    decision = serializers.ChoiceField(choices=('hold', 'lift_hold', 'release'))
+    nonconformity_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
+
+    class Meta:
+        model = models.BatchRelease
+        fields = (
+            'id', 'batch_id', 'decision', 'reason', 'nonconformity_id', 'decided_by_id', 'decided_at',
+        )
+        read_only_fields = ('decided_by_id', 'decided_at')
+
+    def validate(self, attrs):
+        if attrs['decision'] == 'hold' and not attrs.get('reason'):
+            raise serializers.ValidationError({'reason': 'Укажите причину удержания.'})
+        return attrs
+
+    def create(self, validated_data):
+        return releases.decide(**validated_data)

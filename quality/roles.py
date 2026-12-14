@@ -11,6 +11,12 @@ ROLE_PERMISSIONS = {
     'Ввод лабораторных данных': LAB_PERMISSIONS,
     'Заведующий лабораторией': (*LAB_PERMISSIONS, 'sign_testreport'),
     'Просмотр протоколов': ('view_testreport',),
+    'Регистрация отклонений': ('add_nonconformity',),
+    'ОКК': ('view_nonconformity', 'add_nonconformity', 'change_nonconformity', 'view_testreport'),
+    'Выпуск партий ОТК': (
+        'view_testreport', 'view_nonconformity', 'view_batchrelease', 'add_batchrelease',
+    ),
+    'Просмотр решений ОТК': ('view_batchrelease',),
 }
 
 

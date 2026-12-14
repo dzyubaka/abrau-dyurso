@@ -13,4 +13,9 @@ urlpatterns = [
     path('test-reports/<int:pk>/', views.TestReportDetail.as_view(), name='test-report-detail'),
     path('test-reports/<int:pk>/results/', views.TestResultCreate.as_view(), name='test-result-create'),
     path('test-reports/<int:pk>/sign/', views.SignTestReport.as_view(), name='test-report-sign'),
+    path('nonconformities/', views.NonconformityList.as_view(), name='nonconformity-list'),
+    path('nonconformities/<int:pk>/close/', views.CloseNonconformity.as_view(), name='nonconformity-close'),
+    path('batch-releases/', views.BatchReleaseCreate.as_view(), name='batch-release-create'),
+    path('batches/<int:pk>/release-check/', views.ReleaseCheck.as_view(), name='release-check'),
+    path('batches/<int:pk>/release-decision/', views.ReleaseDecision.as_view(), name='release-decision'),
 ]

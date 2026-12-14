@@ -14,6 +14,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -119,6 +120,8 @@ SIMPLE_JWT = {
 
 # CORS
 # https://github.com/adamchainz/django-cors-headers
+
+CORS_ALLOW_HEADERS = (*default_headers, 'idempotency-key')
 
 if DEBUG and 'CORS_ALLOWED_ORIGINS' not in os.environ:
     CORS_ALLOWED_ORIGINS = [

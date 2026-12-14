@@ -6,11 +6,8 @@ admin.site.register([
     models.Indicator,
     models.ControlPoint,
     models.IndicatorNorm,
-    models.Nonconformity,
-    models.NonconformityBatch,
     models.NCDecision,
     models.CorrectiveAction,
-    models.BatchRelease,
     models.SanitationPlan,
     models.Sanitation,
     models.OHSBriefing,
@@ -20,9 +17,12 @@ admin.site.register([
 ])
 
 
-@admin.register(models.Sample, models.TestReport, models.TestResult, models.Measurement)
-class LaboratoryRecordAdmin(admin.ModelAdmin):
-    """Запись и подпись проходят через API с проверкой норм и автора."""
+@admin.register(
+    models.Sample, models.TestReport, models.TestResult, models.Measurement,
+    models.Nonconformity, models.NonconformityBatch, models.BatchRelease,
+)
+class QualityRecordAdmin(admin.ModelAdmin):
+    """Запись проходит через API с проверкой правил и автора."""
 
     def has_add_permission(self, request):
         return False

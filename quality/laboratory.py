@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from config.api_errors import BusinessError
-from core.models import AuditLog
+from core.models import AuditLog, Batch
 
 from .models import IndicatorNorm, Measurement, TestReport
 
@@ -77,6 +77,8 @@ def add_result(*, report_id, indicator, value_num, employee):
 @transaction.atomic
 def sign_report(*, report_id, employee):
     report = _locked_draft(report_id)
+    # Подпись и решение ОТК по одной партии должны выполняться последовательно.
+    Batch.objects.select_for_update().get(pk=report.sample.batch_id)
     checks = list(report.results.values_list('is_compliant', flat=True))
     if not checks or None in checks:
         raise BusinessError('REPORT_INCOMPLETE', 'Для подписи нужны результаты с оценкой соответствия.')
