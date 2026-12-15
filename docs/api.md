@@ -1,6 +1,6 @@
 # API для фронтенда
 
-Через API можно войти в систему, получить [справочники, партии и акты передачи](#справочники-партии-и-акты-передачи), оформить [лабораторный протокол](#лабораторный-контроль-партии) и [решение ОТК](#удержание-и-выпуск-партии). [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
+Через API можно войти в систему, получить [справочники, партии и акты передачи](#справочники-партии-и-акты-передачи), оформить [лабораторный протокол](#лабораторный-контроль-партии), [решение ОТК](#удержание-и-выпуск-партии) и [приёмку с размещением на складе](#приёмка-и-размещение-партии). [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
 
 ## Аутентификация
 
@@ -229,6 +229,49 @@ API принимает JSON. Для защищённых запросов пер
 | `REPORT_EXPIRED`, `REPORT_FAILED` | Недопустимая дата испытания или отрицательный результат |
 | `RECHECK_REQUIRED`, `RELEASE_REQUIRED` | Требуется повторный контроль или новое разрешение ОТК |
 | `INVALID_STATUS_TRANSITION`, `HOLD_HISTORY_REQUIRED` | Недоступен переход или невозможно установить исходное состояние партии по журналу |
+
+## Приёмка и размещение партии
+
+Все пути указаны относительно `/api/v1/`. Для записи нужна активная карточка сотрудника и [дополнительная группа склада](roles.md#приёмка-и-размещение-склада). Справочник мест хранения заполняется через админку. Сервер определяет сотрудника, номер операции, статусы и срок годности; клиент передаёт только поля из тела запроса.
+
+| Метод и путь | Право | Результат |
+| --- | --- | --- |
+| `GET incoming-transfers/?received=&item_id=` | `core.view_batchtransfer` | `200`, массив входящих актов с партией, номенклатурой и связями. `received=true` — принятые, `false` — ожидающие приёмки |
+| `GET incoming-transfers/{id}/` | `core.view_batchtransfer` | `200`, один акт в формате `{batch_transfer, batch, item, batch_links}` |
+| `POST incoming-transfers/{id}/receive/` | `core.change_batchtransfer` | `200`, акт после приёмки. Тело `{"received_at":"..."}`. `received_by_id` берётся из токена, партия переходит в `on_control` |
+| `POST batches/{id}/admission-checks/` | `storage.add_storagecheck` | `201`, `{storage_check, batch}` с допуском или отказом |
+| `POST batches/{id}/receipt/` | `storage.add_stockoperation` | `201`, `{stock_operation, batch, item}` с поступлением |
+| `POST batches/{id}/placements/` | `storage.add_stockoperation` | `201`, `{stock_operation, storage_location, batch}` с размещением |
+| `GET storage-locations/?status=&department_id=&location_type=` | `storage.view_storagelocation` | `200`, массив мест хранения. `status` — `free` или `occupied` |
+| `GET storage-locations/{id}/` | `storage.view_storagelocation` | `200`, `{storage_location, balances, batches}`: место, остатки партий и сами партии |
+
+Для `POST` можно передать заголовок `Idempotency-Key` с UUID. В течение 24 часов тот же пользователь с тем же ключом, путём и телом получит исходный результат без новой записи; другое содержимое или адрес даст `409 IDEMPOTENCY_CONFLICT`. Для каждого нового действия используй новый ключ. Как и в П3, без заголовка запрос выполняется один раз.
+
+1. Получи ожидающие акты: `GET incoming-transfers/?received=false&item_id=3`. У каждого элемента есть `batch_transfer` (акт), `batch` (партия), `item` (номенклатура) и `batch_links` (происхождение). Приёмка выполняется сотрудником подразделения, на которое оформлен акт: чужой склад даёт `409 TRANSFER_WRONG_DEPARTMENT`, повторная приёмка — `409 TRANSFER_ALREADY_RECEIVED`, время раньше `transferred_at` — `409 CHRONOLOGY_ERROR`. Принять можно только партию в `transferred`.
+
+```json
+{"received_at":"2026-12-02T10:00:00+03:00"}
+```
+
+2. Зарегистрируй допуск по подписанному итоговому протоколу П3. Партия должна быть в `on_control`; протокол должен относиться к пробе этой партии, иметь `status="signed"` и положительное заключение `соответствует` со всеми соответствующими результатами. Без протокола или с неподходящим протоколом допуск даёт `409 REPORT_REQUIRED`, `REPORT_NOT_SIGNED`, `REPORT_FAILED`, `REPORT_MISMATCH`. При `decision="rejected"` партия переходит в `rejected`; для отказа протокол можно не указывать. Тело запроса `{"test_report_id":3601,"checked_at":"2026-12-02T10:10:00+03:00","decision":"admitted","note":null}`. Ответ `201` содержит `storage_check` с `check_type="admission"`, `checked_by_id` текущего сотрудника, `conditions_ok=null` и `expiry_ok=null`, а также `batch`; после допуска статус партии остаётся `on_control`.
+
+3. Учти поступление по принятому акту: `POST batches/{id}/receipt/` с телом `{"transfer_id":3412,"quantity":"12.000","op_at":"..."}`. Нужны допуск `admitted`, принятый акт и партия в `on_control`; количество не больше количества в акте, по одному акту можно провести одно поступление. Сервер присваивает `op_no` с префиксом `ПП-`, `op_type="receipt"`, `employee_id`, переводит партию в `in_storage`, ставит `department_id` склада из акта и вычисляет `expiry_date` как дату поступления по Москве плюс `item.shelf_life_days`. Если срок хранения номенклатуры не задан — `409 SHELF_LIFE_REQUIRED`. Повторное поступление по акту — `409 ALREADY_RECEIVED`, превышение количества — `409 QUANTITY_EXCEEDS_ACT`, несоответствующий акт — `409 TRANSFER_MISMATCH`, отсутствие допуска — `409 ADMISSION_REQUIRED`.
+
+4. Размести поступившую партию: `POST batches/{id}/placements/` с телом `{"to_location_id":811,"quantity":"12.000","op_at":"..."}`. Доступны только партии в `in_storage` с допуском и неразмещённым остатком; размещать можно частями. Количество ограничено неразмещённым остатком (сумма поступлений минус сумма размещений): превышение даёт `409 QUANTITY_EXCEEDS_REMAINDER`, отсутствие остатка — `409 NO_UNPLACED_STOCK`. Место должно относиться к складу партии, при наличии остатка — содержать только эту номенклатуру, иметь ту же единицу вместимости и достаточную вместимость: иначе `409 LOCATION_DEPARTMENT_MISMATCH`, `LOCATION_ITEM_MISMATCH`, `LOCATION_UNIT_MISMATCH`, `CAPACITY_EXCEEDED`. Сервер присваивает `op_no` с префиксом `РЗМ-`, `op_type="placement"`, `employee_id` и пересчитывает статус места на `occupied`.
+
+5. Проверь результат: `GET storage-locations/?status=occupied&department_id=4` и `GET storage-locations/811/`. В карточке места `balances` содержит остатки по операциям (`batch_id`, `location_id`, `quantity`), а `batches` — партии с номером, количеством, сроком годности `expiry_date`, подразделением и статусом `in_storage`.
+
+```json
+{
+  "storage_location": {"id": 811, "code": "СС-А-04", "name": "Склад масла, ячейка 04",
+    "location_type": "ячейка", "department_id": 4, "equipment_id": null,
+    "capacity": "100.000", "capacity_unit": "л", "status": "occupied"},
+  "balances": [{"batch_id": 3, "location_id": 811, "quantity": "12.000"}],
+  "batches": [{"id": 3, "batch_no": "CORE-OIL-01", "item_id": 3, "quantity": "12.000",
+    "created_at": "2026-09-10T09:00:00Z", "expiry_date": "2027-09-10",
+    "department_id": 4, "status": "in_storage"}]
+}
+```
 
 ## Общие ресурсы бизнес-модулей
 

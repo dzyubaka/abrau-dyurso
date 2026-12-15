@@ -1,5 +1,6 @@
 from django.apps import apps as django_apps
 from django.db import transaction
+from django.db.models import Q
 
 
 ROLE_PERMISSIONS = {
@@ -30,14 +31,21 @@ def create_roles(using, apps=django_apps, *, app_label='core', roles=ROLE_PERMIS
     except LookupError:
         return
 
-    required = {code for codes in roles.values() for code in codes}
+    required = {}
+    for codes in roles.values():
+        for code in codes:
+            if '.' in code:
+                required[code] = tuple(code.split('.', 1))
+            else:
+                required[code] = (app_label, code)
+    query = Q()
+    for app, codename in set(required.values()):
+        query |= Q(content_type__app_label=app, codename=codename)
     permissions = {
-        permission.codename: permission
-        for permission in Permission.objects.using(using).filter(
-            content_type__app_label=app_label, codename__in=required,
-        )
+        (permission.content_type.app_label, permission.codename): permission
+        for permission in Permission.objects.using(using).filter(query)
     }
-    if required != permissions.keys():
+    if set(required.values()) != permissions.keys():
         # При частичной миграции доступны ещё не все модели.
         return
 
@@ -45,4 +53,4 @@ def create_roles(using, apps=django_apps, *, app_label='core', roles=ROLE_PERMIS
         for name, codes in roles.items():
             group, created = Group.objects.using(using).get_or_create(name=name)
             if created:
-                group.permissions.add(*(permissions[code] for code in codes))
+                group.permissions.add(*(permissions[required[code]] for code in codes))
