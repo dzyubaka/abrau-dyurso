@@ -11,4 +11,36 @@ urlpatterns = [
     path('batches/<int:pk>/placements/', views.PlacementCreate.as_view(), name='batch-placement-create'),
     path('storage-locations/', views.StorageLocationList.as_view(), name='storage-location-list'),
     path('storage-locations/<int:pk>/', views.StorageLocationDetail.as_view(), name='storage-location-detail'),
+    path('storage-norms/', views.StorageNormList.as_view(), name='storage-norm-list'),
+    path(
+        'storage-locations/<int:location_id>/measurements/',
+        views.StorageMeasurementCollection.as_view(),
+        name='storage-measurement-collection',
+    ),
+    path(
+        'batches/<int:batch_id>/storage-checks/',
+        views.BatchStorageCheckCollection.as_view(),
+        name='batch-storage-check-collection',
+    ),
+    path(
+        'batches/<int:batch_id>/movement-readiness/',
+        views.BatchMovementReadiness.as_view(),
+        name='batch-movement-readiness',
+    ),
+    path(
+        'batches/<int:batch_id>/relocations/',
+        views.RelocationCreate.as_view(),
+        name='batch-relocation-create',
+    ),
+    path(
+        'batches/<int:batch_id>/issues/',
+        views.IssueCreate.as_view(),
+        name='batch-issue-create',
+    ),
+    path('stock-operations/', views.StockOperationList.as_view(), name='stock-operation-list'),
+    path(
+        'stock-operations/<int:operation_id>/',
+        views.StockOperationDetail.as_view(),
+        name='stock-operation-detail',
+    ),
 ]

@@ -199,12 +199,18 @@ def release_status(batch, decision):
     return {'is_released': not reasons, 'blocking_reasons': reasons}
 
 
-def _resume_status(batch, previous):
-    # Повторное удержание до выпуска должно сохранить исходный этап той же партии.
-    if not previous or previous.decision not in ('hold', 'lift_hold'):
-        return batch.status
+def _storage_hold(batch):
+    from storage.models import StorageCheck
+
+    check = StorageCheck.objects.filter(
+        batch=batch, check_type='storage_control', decision='hold',
+    ).order_by('-checked_at', '-id').first()
+    return check
+
+
+def _storage_resume_status(check):
     event = AuditLog.objects.filter(
-        object_type='batch_release', object_id=previous.pk, action=previous.decision,
+        object_type='storage_check', object_id=check.pk, action='storage_control',
     ).first()
     try:
         status = json.loads(event.changes)['resume_status'] if event else None
@@ -215,10 +221,30 @@ def _resume_status(batch, previous):
     return status
 
 
+def _resume_status(batch, previous):
+    # Повторное удержание до выпуска должно сохранить исходный этап той же партии.
+    if previous and previous.decision in ('hold', 'lift_hold'):
+        event = AuditLog.objects.filter(
+            object_type='batch_release', object_id=previous.pk, action=previous.decision,
+        ).first()
+        try:
+            status = json.loads(event.changes)['resume_status'] if event else None
+        except (ValueError, KeyError, TypeError):
+            status = None
+        if status not in ACTIVE_STATUSES or status == 'on_hold':
+            raise BusinessError('HOLD_HISTORY_REQUIRED', ERRORS['HOLD_HISTORY_REQUIRED'])
+        return status
+    check = _storage_hold(batch)
+    if check:
+        return _storage_resume_status(check)
+    return batch.status
+
+
 def _checked_transition(batch, decision, previous, resume_status):
     reasons = release_check(batch, previous)['blocking_reasons']
     if decision == 'lift_hold':
-        if batch.status != 'on_hold' or not previous or previous.decision != 'hold':
+        has_hold = (previous and previous.decision == 'hold') or _storage_hold(batch)
+        if batch.status != 'on_hold' or not has_hold:
             raise BusinessError('INVALID_STATUS_TRANSITION', 'Нет действующего удержания ОТК.')
         reasons.remove('BATCH_ON_HOLD')
         _require_clear(reasons)

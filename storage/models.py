@@ -112,6 +112,7 @@ class StorageCheck(models.Model):
         db_table = 'storage_check'
         verbose_name = 'Проверка партии на складе'
         verbose_name_plural = 'Проверки партий на складе'
+        permissions = [('control_storagecheck', 'Контролировать хранение партии')]
 
     def __str__(self):
         return f'Проверка партии на складе №{self.pk}'

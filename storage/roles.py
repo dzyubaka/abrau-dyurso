@@ -12,6 +12,10 @@ ROLE_PERMISSIONS = {
         'add_stockoperation', 'add_storagecheck', 'core.change_batchtransfer',
     ),
     'Просмотр склада': STORAGE_VIEW_PERMISSIONS,
+    'Контроль хранения': (
+        *STORAGE_VIEW_PERMISSIONS,
+        'control_storagecheck',
+    ),
 }
 
 

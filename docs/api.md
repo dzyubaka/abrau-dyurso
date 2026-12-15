@@ -1,6 +1,6 @@
 # API для фронтенда
 
-Через API можно войти в систему, получить [справочники, партии и акты передачи](#справочники-партии-и-акты-передачи), оформить [лабораторный протокол](#лабораторный-контроль-партии), [решение ОТК](#удержание-и-выпуск-партии) и [приёмку с размещением на складе](#приёмка-и-размещение-партии). [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
+Через API можно войти в систему, получить [справочники, партии и акты передачи](#справочники-партии-и-акты-передачи), оформить [лабораторный протокол](#лабораторный-контроль-партии), [решение ОТК](#удержание-и-выпуск-партии), [приёмку с размещением](#приёмка-и-размещение-партии) и [контроль хранения с движением партии](#контроль-хранения-перемещение-и-выдача-партии). [Контракты П1–П5](README.md#где-искать-информацию) описывают операции отдельных процессов.
 
 ## Аутентификация
 
@@ -272,6 +272,88 @@ API принимает JSON. Для защищённых запросов пер
     "department_id": 4, "status": "in_storage"}]
 }
 ```
+
+## Контроль хранения, перемещение и выдача партии
+
+Все пути указаны относительно `/api/v1/`. Для записи нужна активная карточка сотрудника. Чтение и действия разделены [дополнительными группами склада](roles.md#приёмка-и-размещение-склада): сотрудник склада ведёт замеры, перемещения и выдачу, технолог фиксирует проверку хранения, руководитель смотрит готовность и журнал. Десятичные значения приходят строками, время — в UTC.
+
+| Метод и путь | Право | Результат |
+| --- | --- | --- |
+| `GET storage-norms/?item_id=3` | `storage.view_storagelocation` | `200`, нормы точки контроля «хранение»: `{indicator_norm, indicator, control_point}` |
+| `GET storage-locations/{id}/measurements/?date_from=&date_to=` | `storage.view_storagelocation` | `200`, журнал замеров места в хронологическом порядке |
+| `POST storage-locations/{id}/measurements/` | `storage.add_stockoperation` | `201`, `{measurement, nonconformity}`; нарушение нормы создаёт сигнал П3 |
+| `GET batches/{id}/storage-checks/?check_type=` | `storage.view_storagecheck` | `200`, проверки допуска и контроля хранения в хронологическом порядке |
+| `POST batches/{id}/storage-checks/` | `storage.control_storagecheck` | `201`, `{storage_check, batch, nonconformity}` |
+| `GET batches/{id}/movement-readiness/` | `storage.view_storagelocation` | `200`, остатки, последняя проверка, решение П3, разрешённые операции и причины запрета |
+| `POST batches/{id}/relocations/` | `storage.add_stockoperation` | `201`, `{stock_operation, batch, storage_locations, audit_log}` |
+| `POST batches/{id}/issues/` | `storage.add_stockoperation` | `201`, `{stock_operation, batch, storage_locations, audit_log}` |
+| `GET stock-operations/?op_type=&batch_id=&location_id=&date_from=&date_to=` | `storage.view_stockoperation` | `200`, журнал складских операций по времени |
+| `GET stock-operations/{id}/` | `storage.view_stockoperation` | `200`, `{stock_operation, audit_log}` |
+
+Для `POST` можно передать заголовок `Idempotency-Key` с UUID. В течение 24 часов тот же пользователь с тем же ключом, путём и телом получит исходный результат без новой записи; другое содержимое или адрес даст `409 IDEMPOTENCY_CONFLICT`.
+
+1. **Замер условий.** Создай точку контроля с кодом `STORAGE` и именем «Хранение», показатели и [нормы](#лабораторный-контроль-партии). Пример ответа `GET storage-norms/?item_id=3`
+
+```json
+[{
+  "indicator_norm": {"indicator_id": 1, "control_point_id": 1, "item_id": 3,
+    "min_value": null, "max_value": "70.0000", "basis_doc_id": null},
+  "indicator": {"id": 1, "code": "RH_AIR", "name": "Относительная влажность воздуха", "unit": "%"},
+  "control_point": {"id": 1, "code": "STORAGE", "name": "Хранение"}
+}]
+```
+
+Зарегистрируй замер: `POST storage-locations/811/measurements/` с телом `{"indicator_id":1,"control_point_id":1,"measured_at":"2026-12-05T16:00:00+03:00","value_num":"78","note":"Включён осушитель"}`. Норматив подбирается по показателю, точке контроля и номенклатуре партий, которые сейчас лежат в месте. Если в месте нет партий или нет однозначной нормы, `is_compliant=null`. При нарушении создаётся `nonconformity` с `source="storage"`, `status="signal"` и связями со всеми партиями места; в ответе `201` есть `measurement` с `location_id` и `measured_by_id` и `nonconformity` либо `null`. Время замера не может быть в будущем (`409 CHRONOLOGY_ERROR`). Журнал места фильтруется по `date_from` и `date_to` включительно по Москве.
+
+2. **Проверка хранения.** Технолог отправляет `POST batches/3/storage-checks/` с телом `{"checked_at":"2026-12-05T16:30:00+03:00","decision":"fit","note":"Переместить в зону Б"}`. Сервер вычисляет `conditions_ok` по последним замерам каждого показателя в местах хранения партии не позже `checked_at` и `expiry_ok` по `expiry_date` на дату проверки по Москве. Если один из флагов `false`, проверка связывается с открытым несоответствием партии, а при его отсутствии создаётся новый сигнал. `decision="fit"` оставляет статус партии, `hold` переводит в `on_hold`, `unfit` — в `unfit`. Проверка доступна для партии в `in_storage` или `on_hold`; время не раньше предыдущей проверки и последней складской операции (`409 CHRONOLOGY_ERROR`). Повторная проверка `fit` на удержании статус не меняет.
+
+3. **Удержание и решение ОТК.** Удержание, установленное проверкой хранения П5, сохраняет исходный этап партии в журнале. ОТК снимает его обычным `POST batch-releases/` с `decision="lift_hold"` после закрытия несоответствий и повторного контроля П3, затем отдельным решением `release` возвращает партию в `in_storage`. Пока последняя складская проверка имеет решение `hold` или `unfit`, выдача и перемещение запрещены; после устранения причин технолог фиксирует новую проверку `fit`. Для масла дополнительно требуются решение `release` и действующий признак `is_released` из П3. Модуль проверяет его при каждой операции: новый сигнал, новый протокол или истёкший срок отменяют прежнее разрешение.
+
+4. **Допуск к перемещению и выдаче.** Ответ `GET batches/3/movement-readiness/`:
+
+```json
+{
+  "batch": {"id": 3, "batch_no": "CORE-OIL-01", "item_id": 3, "quantity": "12.000",
+    "created_at": "2026-09-10T09:00:00Z", "expiry_date": "2027-09-10",
+    "department_id": 4, "status": "in_storage"},
+  "last_storage_check": {"id": 5101, "batch_id": 3, "check_type": "storage_control",
+    "checked_at": "2026-12-05T16:30:00Z", "checked_by_id": 1, "test_report_id": null,
+    "conditions_ok": true, "expiry_ok": true, "decision": "fit",
+    "nonconformity_id": null, "note": null},
+  "batch_release": {"id": 3, "batch_id": 3, "decision": "release",
+    "decided_at": "2026-12-05T17:00:00Z"},
+  "balances": [{"batch_id": 3, "location_id": 811, "quantity": "12.000"}],
+  "allowed_operations": ["relocation", "issue"],
+  "reasons": []
+}
+```
+
+Если операция запрещена, `allowed_operations=[]`, а `reasons` содержит коды препятствий: `INVALID_STATUS_TRANSITION`, `BATCH_ON_HOLD`, `BATCH_UNFIT`, `BATCH_EXPIRED`, `RELEASE_REQUIRED` и коды проверки П3 (`NONCONFORMITY_OPEN`, `REPORT_REQUIRED`, `REPORT_EXPIRED`, `RECHECK_REQUIRED` и другие). При попытке операции сервер возвращает `409` с кодом первого препятствия.
+
+5. **Перемещение.** `POST batches/3/relocations/` с телом `{"order_ref":"ЗД-0091","from_location_id":811,"to_location_id":812,"quantity":"5.000","op_at":"..."}`. Количество не больше остатка партии в месте-источнике (`409 QUANTITY_EXCEEDS_BALANCE`), места должны различаться (`409 SAME_LOCATION`), место-получатель — принадлежать складу партии, вмещать количество и при наличии остатка содержать ту же номенклатуру и единицу (`LOCATION_DEPARTMENT_MISMATCH`, `LOCATION_ITEM_MISMATCH`, `LOCATION_UNIT_MISMATCH`, `CAPACITY_EXCEEDED`). Сервер сам ставит `op_type="relocation"`, номер `ПРМ-…`, сотрудника из токена, пересчитывает статусы обоих мест и пишет `audit_log` с `action="create"`.
+
+6. **Выдача.** `POST batches/3/issues/` с телом `{"order_ref":"ЗД-0092","from_location_id":813,"to_department_id":2,"quantity":"5.000","op_at":"..."}`. Списывается остаток места-источника; номер операции — `ВП-…`. Партия остаётся `in_storage` при частичной выдаче и переходит в `issued`, когда не осталось ни размещённого, ни неразмещённого количества. Статус места пересчитывается на `free`, если в нём не осталось партий. Ответ и журнал операций:
+
+```json
+{
+  "stock_operation": {"id": 6633, "op_no": "ВП-000233", "op_type": "issue",
+    "op_at": "2026-12-08T06:30:00Z", "batch_id": 3, "quantity": "5.000",
+    "from_location_id": 811, "to_location_id": null, "to_department_id": 2,
+    "transfer_id": null, "order_ref": "ЗД-0092", "employee_id": 2},
+  "batch": {"id": 3, "batch_no": "CORE-OIL-01", "item_id": 3, "quantity": "12.000",
+    "created_at": "2026-09-10T09:00:00Z", "expiry_date": "2027-09-10",
+    "department_id": 4, "status": "in_storage"},
+  "storage_locations": [{"id": 811, "code": "СС-А-04", "name": "Склад масла, ячейка 04",
+    "location_type": "ячейка", "department_id": 4, "equipment_id": null,
+    "capacity": "100.000", "capacity_unit": "л", "status": "occupied"}],
+  "audit_log": {"id": 99233, "logged_at": "2026-12-08T06:30:04Z", "user_id": 2,
+    "object_type": "stock_operation", "object_id": 6633, "action": "create",
+    "changes": {"op_type": "issue", "from_location_id": 811,
+      "to_department_id": 2, "quantity": "5.000"}}
+}
+```
+
+Журнал `GET stock-operations/` и карточка `GET stock-operations/{id}/` возвращают операции и связанные записи `audit_log`. Отчёты форм ХР-5–ХР-7 и расширенная карточка партии из черновика контракта П5 в P5-02 не входят; для истории используй журнал операций, остатки места и [решения П3](#удержание-и-выпуск-партии).
 
 ## Общие ресурсы бизнес-модулей
 
