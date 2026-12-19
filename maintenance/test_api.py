@@ -1,0 +1,393 @@
+from calendar import monthrange
+from datetime import timedelta
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
+from django.core.management import call_command
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
+
+from core.models import AuditLog, Department, Employee, Equipment, NormativeDocument
+from quality.models import Sanitation, SanitationPlan
+
+from .models import MaintenanceNorm, MaintenanceWork, PMSchedule, PMScheduleItem, RepairRequest
+from .roles import create_maintenance_roles
+
+
+@override_settings(DEBUG=True)
+class MaintenanceApiTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('seed_core')
+        cls.mechanic = Employee.objects.select_related('user').get(user__username='core_mechanic')
+        cls.mechanic.user.groups.add(Group.objects.get(name='П2 · Выполнение ТОиР'))
+        cls.equipment = Equipment.objects.get(inventory_no='CORE-T-01')
+        cls.method = NormativeDocument.objects.get(doc_number='CORE-DOC-01')
+        cls.production = Department.objects.get(code='CORE-PROD')
+        cls.mechanics = Department.objects.get(code='CORE-MECH')
+
+        cls.master = cls.make_employee(
+            'p2_master', 'Мастер цеха', cls.production, 'П2 · Регистрация заявок и простоев',
+        )
+        cls.chief = cls.make_employee(
+            'p2_chief', 'Главный механик', cls.mechanics, 'П2 · Назначение и приёмка ТОиР',
+        )
+        cls.kipia = cls.make_employee(
+            'p2_kipia', 'Специалист КИПиА', cls.mechanics, 'П2 · Калибровка',
+        )
+        cls.other_mechanic = cls.make_employee(
+            'p2_other_mechanic', 'Механик', cls.mechanics, 'П2 · Выполнение ТОиР',
+        )
+
+    @classmethod
+    def make_employee(cls, username, position, department, group_name):
+        user = get_user_model().objects.create_user(username=username, password='test-password')
+        user.groups.add(Group.objects.get(name=group_name))
+        return Employee.objects.create(
+            personnel_no=f'TEST-{username}',
+            full_name=username,
+            position=position,
+            department=department,
+            user=user,
+        )
+
+    def login_as(self, employee_or_user):
+        user = getattr(employee_or_user, 'user', employee_or_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+
+    def post(self, path, data, key=None, expected=201):
+        response = self.client.post(
+            '/api/v1/' + path,
+            data,
+            format='json',
+            HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
+        )
+        self.assertEqual(response.status_code, expected, response.data)
+        return response.json() if response.content else None
+
+    def test_repair_request_assignment_completion_acceptance_and_history(self):
+        SanitationPlan.objects.create(
+            equipment=self.equipment, method_doc=self.method, frequency='После ремонта',
+        )
+        self.login_as(self.master)
+        key = uuid4()
+        request_data = {
+            'equipment_id': self.equipment.pk,
+            'failure_description': 'Остановка привода',
+            'priority': 'high',
+        }
+        repair_request = self.post('repair-requests/', request_data, key)
+        replay = self.post('repair-requests/', request_data, key)
+        self.assertEqual(replay['id'], repair_request['id'])
+        self.post(
+            'repair-requests/', {**request_data, 'priority': 'urgent'}, key, expected=409,
+        )
+        self.assertEqual(RepairRequest.objects.count(), 1)
+        self.post('downtime/', {
+            'equipment_id': self.equipment.pk,
+            'started_at': '2026-12-19T08:00:00Z',
+            'reason': 'repair',
+        }, key, expected=409)
+
+        self.login_as(self.chief)
+        work = self.post('maintenance-works/', {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'repair',
+            'executor_id': self.mechanic.pk,
+            'request_id': repair_request['id'],
+        })
+        self.assertEqual(work['status'], 'assigned')
+        history_before = self.client.get(
+            f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/',
+        )
+        self.assertEqual(history_before.status_code, 200, history_before.data)
+        self.assertFalse(history_before.data['readiness']['is_ready'])
+
+        # An executor may complete work but must not accept it.
+        self.login_as(self.mechanic)
+        denied_acceptance = self.client.post(
+            f"/api/v1/maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'accept'},
+            format='json',
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+        self.assertEqual(denied_acceptance.status_code, 403)
+
+        completion_data = {
+            'started_at': '2026-12-19T08:00:00Z',
+            'finished_at': '2026-12-19T10:30:00Z',
+            'labor_hours_fact': '2.50',
+            'result_description': 'Привод восстановлен',
+            'act_no': 'ACT-1',
+        }
+        self.login_as(self.other_mechanic)
+        self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            completion_data,
+            expected=403,
+        )
+        self.login_as(self.mechanic)
+        completion_key = uuid4()
+        completed = self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            completion_data,
+            completion_key,
+            expected=200,
+        )
+        self.assertEqual(completed['status'], 'completed')
+        replayed_completion = self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            completion_data,
+            completion_key,
+            expected=200,
+        )
+        self.assertEqual(replayed_completion['id'], work['id'])
+
+        self.login_as(self.chief)
+        acceptance_key = uuid4()
+        accepted = self.post(
+            f"maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'accept'},
+            acceptance_key,
+            expected=200,
+        )
+        self.assertEqual(accepted['status'], 'accepted')
+        replayed_acceptance = self.post(
+            f"maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'accept'},
+            acceptance_key,
+            expected=200,
+        )
+        self.assertEqual(replayed_acceptance['id'], work['id'])
+        self.assertEqual(RepairRequest.objects.get(pk=repair_request['id']).status, 'closed')
+        event = AuditLog.objects.get(
+            object_type='maintenance_work', object_id=work['id'], action='accept',
+        )
+        self.assertIn('maintenance.work_accepted', event.changes)
+        self.assertIn('event_id', event.changes)
+
+        history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
+        self.assertEqual(history.status_code, 200, history.data)
+        self.assertFalse(history.data['readiness']['is_ready'])
+        self.assertTrue(history.data['readiness']['sanitation_pending'])
+        self.assertEqual(len(history.data['works']), 1)
+
+        work_record = MaintenanceWork.objects.get(pk=work['id'])
+        Sanitation.objects.create(
+            equipment=self.equipment,
+            maintenance_work=work_record,
+            is_unscheduled=True,
+            performed_at=work_record.finished_at.replace(hour=11),
+            operator=self.master,
+            checked_by=self.chief,
+            check_result='удовлетворительно',
+            ready_status='допущено',
+        )
+        history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
+        self.assertTrue(history.data['readiness']['is_ready'])
+
+    def test_downtime_is_open_until_closed_and_duration_is_calculated(self):
+        self.login_as(self.master)
+        downtime = self.post('downtime/', {
+            'equipment_id': self.equipment.pk,
+            'started_at': '2026-12-19T08:00:00Z',
+            'reason': 'repair',
+        })
+        self.assertIsNone(downtime['finished_at'])
+        self.assertIsNone(downtime['duration_minutes'])
+
+        self.post('downtime/', {
+            'equipment_id': self.equipment.pk,
+            'started_at': '2026-12-19T08:15:00Z',
+            'reason': 'repair',
+        }, expected=409)
+
+        history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
+        self.assertEqual(history.status_code, 200, history.data)
+        self.assertFalse(history.data['readiness']['is_ready'])
+
+        closed = self.client.patch(
+            f"/api/v1/downtime/{downtime['id']}/",
+            {'finished_at': '2026-12-19T09:45:00Z'},
+            format='json',
+        )
+        self.assertEqual(closed.status_code, 200, closed.data)
+        self.assertEqual(closed.data['duration_minutes'], 105)
+        history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
+        self.assertTrue(history.data['readiness']['is_ready'])
+
+    def test_calibration_report_is_required_and_must_pass_before_acceptance(self):
+        self.equipment.is_measuring = True
+        self.equipment.calibration_interval_m = 12
+        self.equipment.save(update_fields=('is_measuring', 'calibration_interval_m'))
+        norm = MaintenanceNorm.objects.create(equipment=self.equipment, work_type='calibration')
+        today = timezone.localdate()
+        schedule = PMSchedule.objects.create(
+            period_start=today.replace(day=1),
+            period_end=today.replace(day=monthrange(today.year, today.month)[1]),
+            version=1,
+            status='approved',
+        )
+        item = PMScheduleItem.objects.create(
+            schedule=schedule,
+            equipment=self.equipment,
+            norm=norm,
+            planned_date=today,
+            status='planned',
+        )
+
+        self.login_as(self.chief)
+        work = self.post('maintenance-works/', {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'calibration',
+            'executor_id': self.kipia.pk,
+            'schedule_item_id': item.pk,
+        })
+
+        self.login_as(self.kipia)
+        completion_data = {
+            'started_at': f'{today.isoformat()}T08:00:00Z',
+            'finished_at': f'{today.isoformat()}T09:00:00Z',
+            'labor_hours_fact': '1.00',
+            'result_description': 'Калибровка выполнена',
+            'act_no': 'ACT-CAL-1',
+        }
+        self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            completion_data,
+            expected=409,
+        )
+
+        report_data = {
+            'report_no': 'CAL-1',
+            'method_doc_id': self.method.pk,
+            'calibrated_on': today.isoformat(),
+            'result': 'pass',
+            'error_value': '0.0100',
+            'next_due_on': (today + timedelta(days=365)).isoformat(),
+        }
+        report_key = uuid4()
+        report = self.post(
+            f"maintenance-works/{work['id']}/calibration-reports/",
+            report_data,
+            report_key,
+        )
+        report_replay = self.post(
+            f"maintenance-works/{work['id']}/calibration-reports/",
+            report_data,
+            report_key,
+        )
+        self.assertEqual(report_replay['id'], report['id'])
+        self.assertEqual(
+            self.post(
+                f"maintenance-works/{work['id']}/calibration-reports/",
+                report_data,
+                uuid4(),
+                expected=409,
+            )['code'],
+            'DUPLICATE_KEY',
+        )
+
+        completed = self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            completion_data,
+            expected=200,
+        )
+        self.assertEqual(completed['status'], 'completed')
+
+        self.login_as(self.chief)
+        accepted = self.post(
+            f"maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'accept'},
+            expected=200,
+        )
+        self.assertEqual(accepted['status'], 'accepted')
+        item.refresh_from_db()
+        self.assertEqual(item.status, 'done')
+
+        from .operations import equipment_readiness
+        self.assertFalse(equipment_readiness(self.equipment)['calibration_due'])
+
+    def test_return_requires_reason_and_keeps_reason_in_audit_log(self):
+        self.login_as(self.master)
+        repair_request = self.post('repair-requests/', {
+            'equipment_id': self.equipment.pk,
+            'failure_description': 'Шум подшипника',
+            'priority': 'normal',
+        })
+        self.login_as(self.chief)
+        work = self.post('maintenance-works/', {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'repair',
+            'executor_id': self.mechanic.pk,
+            'request_id': repair_request['id'],
+        })
+        self.login_as(self.mechanic)
+        self.post(f"maintenance-works/{work['id']}/complete/", {
+            'started_at': '2026-12-19T08:00:00Z',
+            'finished_at': '2026-12-19T09:00:00Z',
+            'labor_hours_fact': '1.00',
+            'result_description': 'Работа выполнена',
+            'act_no': 'ACT-RETURN',
+        }, expected=200)
+        self.login_as(self.chief)
+        self.post(
+            f"maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'return'},
+            expected=400,
+        )
+        returned = self.post(f"maintenance-works/{work['id']}/acceptance/", {
+            'decision': 'return',
+            'reason': 'Требуется повторная регулировка',
+        }, expected=200)
+        self.assertEqual(returned['status'], 'returned')
+        event = AuditLog.objects.get(
+            object_type='maintenance_work', object_id=work['id'], action='return',
+        )
+        self.assertIn('Требуется повторная регулировка', event.changes)
+        self.assertEqual(RepairRequest.objects.get(pk=repair_request['id']).status, 'assigned')
+
+    def test_permissions_are_required_even_in_debug(self):
+        user = get_user_model().objects.create_user(username='p2_visitor', password='test-password')
+        self.login_as(user)
+        response = self.client.post('/api/v1/repair-requests/', {}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.client.credentials()
+        response = self.client.post('/api/v1/repair-requests/', {}, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_existing_role_groups_receive_new_permissions_without_losing_manual_ones(self):
+        group = Group.objects.get(name='П2 · Выполнение ТОиР')
+        complete_permission = Permission.objects.get(
+            content_type__app_label='maintenance', codename='complete_maintenancework',
+        )
+        manual_permission = Permission.objects.get(
+            content_type__app_label='core', codename='view_equipment',
+        )
+        group.permissions.remove(complete_permission)
+        group.permissions.add(manual_permission)
+
+        create_maintenance_roles(using='default')
+
+        self.assertTrue(group.permissions.filter(pk=complete_permission.pk).exists())
+        self.assertTrue(group.permissions.filter(pk=manual_permission.pk).exists())
+
+    def test_audit_failure_rolls_back_repair_request(self):
+        self.login_as(self.master)
+        with patch('maintenance.operations.AuditLog.objects.create', side_effect=RuntimeError('audit failed')):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    '/api/v1/repair-requests/',
+                    {
+                        'equipment_id': self.equipment.pk,
+                        'failure_description': 'Отказ насоса',
+                        'priority': 'high',
+                    },
+                    format='json',
+                    HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+                )
+        self.assertEqual(RepairRequest.objects.count(), 0)

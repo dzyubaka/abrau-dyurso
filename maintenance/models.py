@@ -187,6 +187,10 @@ class MaintenanceWork(models.Model):
         db_table = 'maintenance_work'
         verbose_name = 'Работа ТОиР'
         verbose_name_plural = 'Работы ТОиР'
+        permissions = [
+            ('complete_maintenancework', 'Фиксировать выполнение работы ТОиР'),
+            ('accept_maintenancework', 'Принимать работу ТОиР'),
+        ]
 
     def __str__(self):
         return self.work_no
