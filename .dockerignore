@@ -1,0 +1,19 @@
+# Local environment, secrets and data must not enter the build context.
+.git
+.gitignore
+.env
+.env.*
+.venv
+.temp
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.idea
+.vscode
+staticfiles
+media

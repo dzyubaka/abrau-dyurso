@@ -77,6 +77,46 @@ python manage.py runserver
 
 В ответе на вход придут `access` и `refresh`. Передай `Authorization: Bearer <access>` в `GET http://127.0.0.1:8000/api/auth/me/`. В ответе должен быть профиль `alice`. Остальные вызовы есть в [справке API](docs/api.md).
 
+## Запуск через Docker Compose
+
+Нужен Docker Engine с плагином Compose (в Windows — Docker Desktop). Сервисы `web` (Django под gunicorn) и `db` (PostgreSQL) описаны в [compose.yaml](compose.yaml), образ приложения собирается из [Dockerfile](Dockerfile).
+
+В чистом клоне скопируй пример окружения в `.env` и заполни непустые `SECRET_KEY` и `DB_PASSWORD`:
+
+```sh
+cp .env.example .env
+```
+
+В PowerShell та же команда: `Copy-Item .env.example .env`. Случайную строку для ключа или пароля можно получить через `python -c "import secrets; print(secrets.token_urlsafe(48))"`. `SECRET_KEY` нужен Django, `DB_PASSWORD` становится паролем роли PostgreSQL внутри контейнера. Если локальный `.env` уже есть, добавь в него `API_PORT`, `GUNICORN_WORKERS` и непустой `DB_PASSWORD`; контейнерная база отдельная и локальные настройки PostgreSQL не меняет.
+
+Собери и запусти сервисы в фоне:
+
+```sh
+docker compose up --build -d
+docker compose ps
+docker compose logs -f web
+```
+
+Сервис `web` дождётся готовности `db`, выполнит `python manage.py migrate --noinput`, соберёт статику `python manage.py collectstatic --noinput` и запустит gunicorn на порту `8000` внутри контейнера. Статику админки раздаёт WhiteNoise, поэтому страница `/admin/login/` открывается с оформлением. API будет доступен на хосте по `http://127.0.0.1:8000`; порт меняется переменной `API_PORT`. Зарегистрируй пользователя и войди теми же запросами из раздела [«Проверка входа»](#проверка-входа). Проверить приложение и применить миграции вручную можно командами:
+
+```sh
+docker compose exec web python manage.py check
+docker compose exec web python manage.py migrate
+```
+
+Переменные Docker Compose из [.env.example](.env.example):
+
+- `SECRET_KEY` (обязательно) — ключ Django; передаётся в окружение `web` во время запуска.
+- `DB_PASSWORD` (обязательно) — пароль роли PostgreSQL; используется при первой инициализации `db` и при подключении `web`.
+- `DB_NAME`, `DB_USER` — имя базы и роли, по умолчанию `abrau`.
+- `API_PORT` — опубликованный порт API на хосте, по умолчанию `8000`.
+- `GUNICORN_WORKERS` — число рабочих процессов gunicorn, по умолчанию `2`.
+- `DEBUG`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` — читаются из `.env` при запуске. Если `ALLOWED_HOSTS` не задан, Compose использует `localhost,127.0.0.1`.
+
+Для контейнеров `DB_ENGINE=postgresql`, `DB_HOST=db` и `DB_PORT=5432` заданы в `compose.yaml` и переопределяют локальные значения из `.env`. В образ не попадают `.env`, `.venv`, `.git`, файлы SQLite и другие локальные данные — они перечислены в [.dockerignore](.dockerignore). Процесс приложения работает не от root.
+
+Данные PostgreSQL хранятся в именованном томе `postgres_data`, подключённом к `/var/lib/postgresql/data`. Команды `docker compose stop` и `docker compose down` том не удаляют; повторный `docker compose up -d` сохраняет пользователей и данные. Команда `docker compose down -v` удаляет том вместе с базой. Учётные данные PostgreSQL применяются только при создании пустого тома: после первого запуска смена `DB_NAME`, `DB_USER` или `DB_PASSWORD` в `.env` не изменит существующую роль и базу.
+
 ## Работа с миграциями
 
 - После обновления кода активируй окружение, установи зависимости из `requirements.txt` и выполни `python manage.py migrate`. Django применит только недостающие миграции.
