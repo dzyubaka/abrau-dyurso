@@ -13,7 +13,10 @@ from config.api_errors import BusinessError
 from core.models import AuditLog, Employee, Equipment
 from quality.models import Sanitation, SanitationPlan
 
-from .models import CalibrationReport, Downtime, MaintenanceWork, PMScheduleItem, RepairRequest
+from .models import (
+    CalibrationReport, Downtime, MaintenanceNorm, MaintenanceWork,
+    PMSchedule, PMScheduleItem, RepairRequest,
+)
 
 
 ERRORS = {
@@ -30,6 +33,7 @@ ERRORS = {
 
 _IDEMPOTENT_OBJECT_TYPES = (
     'repair_request', 'maintenance_work', 'calibration_report', 'downtime',
+    'maintenance_norm', 'pm_schedule', 'pm_schedule_item',
 )
 
 
@@ -74,6 +78,135 @@ def _existing_idempotency(employee, key, object_type, action, fingerprint, model
 
 def _number(prefix):
     return f'{prefix}-{uuid.uuid4().hex[:12].upper()}'
+
+
+@transaction.atomic
+def create_maintenance_norm(
+    *, employee, equipment, work_type, interval_days=None, labor_hours=None,
+    downtime_hours=None, doc=None, key, fingerprint,
+):
+    existing = _existing_idempotency(
+        employee, key, 'maintenance_norm', 'create', fingerprint, MaintenanceNorm,
+    )
+    if existing is not None:
+        return existing
+
+    equipment = Equipment.objects.select_for_update().get(pk=equipment.pk)
+    norm = MaintenanceNorm.objects.create(
+        equipment=equipment,
+        work_type=work_type,
+        interval_days=interval_days,
+        labor_hours=labor_hours,
+        downtime_hours=downtime_hours,
+        doc=doc,
+    )
+    _audit(
+        employee, 'maintenance_norm', norm.pk, 'create', key=key,
+        fingerprint=fingerprint, equipment_id=equipment.pk, work_type=work_type,
+        interval_days=interval_days, labor_hours=labor_hours,
+        downtime_hours=downtime_hours, doc_id=doc.pk if doc else None,
+    )
+    return norm
+
+
+@transaction.atomic
+def create_pm_schedule(*, employee, period_start, period_end, version, key, fingerprint):
+    existing = _existing_idempotency(
+        employee, key, 'pm_schedule', 'create', fingerprint, PMSchedule,
+    )
+    if existing is not None:
+        return existing
+    if period_end < period_start:
+        raise ValidationError({'period_end': 'Конец периода не может быть раньше его начала.'})
+
+    schedule = PMSchedule.objects.create(
+        period_start=period_start,
+        period_end=period_end,
+        version=version,
+        compiled_by=employee,
+        status='draft',
+    )
+    _audit(
+        employee, 'pm_schedule', schedule.pk, 'create', key=key,
+        fingerprint=fingerprint, period_start=period_start,
+        period_end=period_end, version=version, status='draft',
+    )
+    return schedule
+
+
+@transaction.atomic
+def add_pm_schedule_item(
+    *, employee, schedule_id, equipment, norm, planned_date,
+    planned_labor_hours=None, window_agreed=None, key, fingerprint,
+):
+    existing = _existing_idempotency(
+        employee, key, 'pm_schedule_item', 'create', fingerprint, PMScheduleItem,
+    )
+    if existing is not None:
+        return existing
+
+    schedule = get_object_or_404(PMSchedule.objects.select_for_update(), pk=schedule_id)
+    if schedule.status != 'draft':
+        raise BusinessError('INVALID_STATE', 'Добавлять позиции можно только в черновик графика ППР.')
+    if norm.equipment_id != equipment.pk:
+        raise BusinessError('EQUIPMENT_MISMATCH', ERRORS['EQUIPMENT_MISMATCH'])
+    if not schedule.period_start <= planned_date <= schedule.period_end:
+        raise ValidationError({'planned_date': 'Плановая дата должна находиться внутри периода графика.'})
+
+    if planned_labor_hours is None:
+        planned_labor_hours = norm.labor_hours
+    item = PMScheduleItem.objects.create(
+        schedule=schedule,
+        equipment=equipment,
+        norm=norm,
+        planned_date=planned_date,
+        planned_labor_hours=planned_labor_hours,
+        window_agreed=window_agreed,
+        status='planned',
+    )
+    _audit(
+        employee, 'pm_schedule_item', item.pk, 'create', key=key,
+        fingerprint=fingerprint, schedule_id=schedule.pk,
+        equipment_id=equipment.pk, norm_id=norm.pk,
+        planned_date=planned_date, planned_labor_hours=planned_labor_hours,
+        window_agreed=window_agreed, status='planned',
+    )
+    return item
+
+
+@transaction.atomic
+def approve_pm_schedule(*, schedule_id, employee, key, fingerprint):
+    existing = _existing_idempotency(
+        employee, key, 'pm_schedule', 'approve', fingerprint, PMSchedule,
+    )
+    if existing is not None:
+        return existing
+
+    schedule = get_object_or_404(PMSchedule.objects.select_for_update(), pk=schedule_id)
+    if schedule.status != 'draft':
+        raise BusinessError('INVALID_STATE', 'Утвердить можно только черновик графика ППР.')
+    items = list(PMScheduleItem.objects.select_for_update().filter(schedule=schedule))
+    if not items:
+        raise ValidationError('Нельзя утвердить график без плановых позиций.')
+    if any(item.window_agreed is not True for item in items):
+        raise ValidationError('Для утверждения необходимо согласовать производственные окна всех позиций.')
+    if any(
+        item.equipment_id != item.norm.equipment_id
+        or not schedule.period_start <= item.planned_date <= schedule.period_end
+        for item in items
+    ):
+        raise BusinessError('INVALID_STATE', 'В графике есть позиция с несоответствующим оборудованием или датой.')
+
+    schedule.status = 'approved'
+    schedule.approved_by = employee
+    schedule.approved_on = timezone.localdate()
+    schedule.save(update_fields=('status', 'approved_by', 'approved_on'))
+    _audit(
+        employee, 'pm_schedule', schedule.pk, 'approve', key=key,
+        fingerprint=fingerprint, status='approved',
+        approved_on=schedule.approved_on,
+    )
+    return schedule
 
 
 def _require_executor(work, employee):

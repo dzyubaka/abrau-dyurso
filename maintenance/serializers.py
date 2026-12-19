@@ -15,6 +15,104 @@ def related_id(source, queryset, *, required=True, allow_null=False):
     )
 
 
+class MaintenanceNormCreateSerializer(serializers.Serializer):
+    equipment_id = related_id('equipment', Equipment.objects.all())
+    work_type = serializers.ChoiceField(choices=('maintenance', 'repair', 'calibration'))
+    interval_days = serializers.IntegerField(min_value=1, max_value=32767, required=False, allow_null=True)
+    labor_hours = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False, allow_null=True,
+    )
+    downtime_hours = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False, allow_null=True,
+    )
+    doc_id = related_id('doc', NormativeDocument.objects.all(), required=False, allow_null=True)
+
+    def validate(self, attrs):
+        if all(attrs.get(field) is None for field in ('interval_days', 'labor_hours', 'downtime_hours')):
+            raise serializers.ValidationError(
+                'Укажите периодичность, трудоёмкость или плановую длительность простоя.'
+            )
+        return attrs
+
+    def create(self, validated_data):
+        return operations.create_maintenance_norm(
+            employee=self.context['employee'],
+            key=self.context['key'],
+            fingerprint=self.context['fingerprint'],
+            **validated_data,
+        )
+
+
+class MaintenanceNormSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.MaintenanceNorm
+        fields = (
+            'id', 'equipment_id', 'work_type', 'interval_days',
+            'labor_hours', 'downtime_hours', 'doc_id',
+        )
+        read_only_fields = fields
+
+
+class PMScheduleCreateSerializer(serializers.Serializer):
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    version = serializers.IntegerField(min_value=1, max_value=32767)
+
+    def validate(self, attrs):
+        if attrs['period_end'] < attrs['period_start']:
+            raise serializers.ValidationError({
+                'period_end': 'Конец периода не может быть раньше его начала.',
+            })
+        return attrs
+
+    def create(self, validated_data):
+        return operations.create_pm_schedule(
+            employee=self.context['employee'],
+            key=self.context['key'],
+            fingerprint=self.context['fingerprint'],
+            **validated_data,
+        )
+
+
+class PMScheduleItemCreateSerializer(serializers.Serializer):
+    equipment_id = related_id('equipment', Equipment.objects.all())
+    norm_id = related_id('norm', models.MaintenanceNorm.objects.select_related('equipment'))
+    planned_date = serializers.DateField()
+    planned_labor_hours = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False, allow_null=True,
+    )
+    window_agreed = serializers.BooleanField(required=False, allow_null=True)
+
+    def create(self, validated_data):
+        return operations.add_pm_schedule_item(
+            schedule_id=self.context['schedule_id'],
+            employee=self.context['employee'],
+            key=self.context['key'],
+            fingerprint=self.context['fingerprint'],
+            **validated_data,
+        )
+
+
+class PMScheduleItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.PMScheduleItem
+        fields = (
+            'id', 'schedule_id', 'equipment_id', 'norm_id', 'planned_date',
+            'planned_labor_hours', 'window_agreed', 'status',
+        )
+        read_only_fields = fields
+
+
+class PMScheduleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.PMSchedule
+        fields = (
+            'id', 'period_start', 'period_end', 'version', 'compiled_by_id',
+            'approved_by_id', 'approved_on', 'status',
+        )
+        read_only_fields = fields
+
+
 class RepairRequestCreateSerializer(serializers.Serializer):
     equipment_id = related_id('equipment', Equipment.objects.all())
     failure_description = serializers.CharField(max_length=1000, allow_blank=False, trim_whitespace=True)

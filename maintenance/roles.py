@@ -15,6 +15,7 @@ ROLE_PERMISSIONS = {
     'П2 · Назначение и приёмка ТОиР': (
         'view_repairrequest', 'view_maintenancework', 'add_maintenancework',
         'accept_maintenancework', 'view_calibrationreport', 'view_downtime',
+        'view_maintenancenorm', 'view_pmschedule', 'view_pmscheduleitem', 'approve_pmschedule',
     ),
     'П2 · Калибровка': (
         'view_maintenancework', 'complete_maintenancework',
@@ -22,6 +23,13 @@ ROLE_PERMISSIONS = {
     ),
     'П2 · Просмотр ТОиР': (
         'view_repairrequest', 'view_maintenancework', 'view_calibrationreport', 'view_downtime',
+        'view_pmschedule', 'view_pmscheduleitem', 'view_maintenancenorm',
+    ),
+    'П2 · Планирование ТОиР': (
+        'view_maintenancenorm', 'add_maintenancenorm',
+        'view_pmschedule', 'add_pmschedule',
+        'view_pmscheduleitem', 'add_pmscheduleitem',
+        'core.view_equipment', 'core.view_normativedocument',
     ),
 }
 
@@ -29,28 +37,33 @@ ROLE_PERMISSIONS = {
 def create_maintenance_roles(using, apps=django_apps, **kwargs):
     create_roles(app_label='maintenance', roles=ROLE_PERMISSIONS, using=using, apps=apps, **kwargs)
 
-    # The shared role helper intentionally leaves existing groups untouched.
-    # P2's own groups, however, need newly introduced permissions after an
-    # application update. Add only the declared permissions; retain manual extras.
+    # Keep manual permissions while adding every declared maintenance/core right
+    # to existing P2 groups after an application update.
     try:
         Group = apps.get_model('auth', 'Group')
         Permission = apps.get_model('auth', 'Permission')
     except LookupError:
         return
 
-    required_codes = {code for codes in ROLE_PERMISSIONS.values() for code in codes}
+    required = {}
+    for codes in ROLE_PERMISSIONS.values():
+        for code in codes:
+            required[code] = tuple(code.split('.', 1)) if '.' in code else ('maintenance', code)
+
+    from django.db.models import Q
+
+    query = Q()
+    for app_label, codename in set(required.values()):
+        query |= Q(content_type__app_label=app_label, codename=codename)
     permissions = {
-        permission.codename: permission
-        for permission in Permission.objects.using(using).filter(
-            content_type__app_label='maintenance',
-            codename__in=required_codes,
-        )
+        (permission.content_type.app_label, permission.codename): permission
+        for permission in Permission.objects.using(using).filter(query)
     }
-    if required_codes != permissions.keys():
+    if set(required.values()) != permissions.keys():
         return
 
     with transaction.atomic(using=using):
         for name, codes in ROLE_PERMISSIONS.items():
             group = Group.objects.using(using).filter(name=name).first()
             if group is not None:
-                group.permissions.add(*(permissions[code] for code in codes))
+                group.permissions.add(*(permissions[required[code]] for code in codes))

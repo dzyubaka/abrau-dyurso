@@ -33,6 +33,100 @@ def request_idempotency(request):
     return key, hashlib.sha256(body).hexdigest()
 
 
+class MaintenanceNormListCreate(generics.GenericAPIView):
+    required_permissions = {
+        'GET': 'maintenance.view_maintenancenorm',
+        'POST': 'maintenance.add_maintenancenorm',
+    }
+    serializer_class = serializers.MaintenanceNormCreateSerializer
+
+    def get(self, request):
+        queryset = models.MaintenanceNorm.objects.select_related('equipment', 'doc').order_by('id')
+        if 'equipment_id' in request.query_params:
+            queryset = queryset.filter(equipment_id=request.query_params['equipment_id'])
+        return Response(serializers.MaintenanceNormSerializer(queryset, many=True).data)
+
+    def post(self, request):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'employee': employee, 'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        norm = serializer.save()
+        return Response(serializers.MaintenanceNormSerializer(norm).data, status=201)
+
+
+class PMScheduleListCreate(generics.GenericAPIView):
+    required_permissions = {
+        'GET': 'maintenance.view_pmschedule',
+        'POST': 'maintenance.add_pmschedule',
+    }
+    serializer_class = serializers.PMScheduleCreateSerializer
+
+    def get(self, request):
+        queryset = models.PMSchedule.objects.select_related(
+            'compiled_by', 'approved_by',
+        ).order_by('-period_start', '-version', '-id')
+        if 'status' in request.query_params:
+            queryset = queryset.filter(status=request.query_params['status'])
+        return Response(serializers.PMScheduleSerializer(queryset, many=True).data)
+
+    def post(self, request):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'employee': employee, 'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        schedule = serializer.save()
+        return Response(serializers.PMScheduleSerializer(schedule).data, status=201)
+
+
+class PMScheduleDetail(generics.RetrieveAPIView):
+    required_permissions = {'GET': 'maintenance.view_pmschedule'}
+    queryset = models.PMSchedule.objects.select_related('compiled_by', 'approved_by')
+    serializer_class = serializers.PMScheduleSerializer
+
+
+class PMScheduleItems(generics.GenericAPIView):
+    required_permissions = {
+        'GET': 'maintenance.view_pmscheduleitem',
+        'POST': 'maintenance.add_pmscheduleitem',
+    }
+    serializer_class = serializers.PMScheduleItemCreateSerializer
+
+    def get(self, request, pk):
+        schedule = get_object_or_404(models.PMSchedule, pk=pk)
+        queryset = models.PMScheduleItem.objects.filter(schedule=schedule).select_related(
+            'equipment', 'norm',
+        ).order_by('planned_date', 'id')
+        return Response(serializers.PMScheduleItemSerializer(queryset, many=True).data)
+
+    def post(self, request, pk):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'employee': employee, 'schedule_id': pk,
+            'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        item = serializer.save()
+        return Response(serializers.PMScheduleItemSerializer(item).data, status=201)
+
+
+class PMScheduleApprove(generics.GenericAPIView):
+    required_permissions = {'POST': 'maintenance.approve_pmschedule'}
+
+    def post(self, request, pk):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        schedule = operations.approve_pm_schedule(
+            schedule_id=pk, employee=employee, key=key, fingerprint=fingerprint,
+        )
+        return Response(serializers.PMScheduleSerializer(schedule).data)
+
+
 class RepairRequestCreate(generics.GenericAPIView):
     required_permissions = {'POST': 'maintenance.add_repairrequest'}
     serializer_class = serializers.RepairRequestCreateSerializer

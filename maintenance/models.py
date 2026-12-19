@@ -67,6 +67,9 @@ class PMSchedule(models.Model):
         db_table = 'pm_schedule'
         verbose_name = 'График ППР'
         verbose_name_plural = 'Графики ППР'
+        permissions = [
+            ('approve_pmschedule', 'Утверждать график ППР'),
+        ]
 
     def __str__(self):
         return f'{self.period_start} — {self.period_end} · версия {self.version}'

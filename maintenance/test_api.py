@@ -42,6 +42,9 @@ class MaintenanceApiTests(APITestCase):
         cls.other_mechanic = cls.make_employee(
             'p2_other_mechanic', 'Механик', cls.mechanics, 'П2 · Выполнение ТОиР',
         )
+        cls.planner = cls.make_employee(
+            'p2_planner', 'Плановик', cls.mechanics, 'П2 · Планирование ТОиР',
+        )
 
     @classmethod
     def make_employee(cls, username, position, department, group_name):
@@ -312,6 +315,133 @@ class MaintenanceApiTests(APITestCase):
         from .operations import equipment_readiness
         self.assertFalse(equipment_readiness(self.equipment)['calibration_due'])
 
+    def test_planned_maintenance_schedule_to_accepted_work(self):
+        self.equipment.is_measuring = True
+        self.equipment.calibration_interval_m = 12
+        self.equipment.save(update_fields=('is_measuring', 'calibration_interval_m'))
+        today = timezone.localdate()
+        period_start = today.replace(day=1)
+        period_end = today.replace(day=monthrange(today.year, today.month)[1])
+
+        self.login_as(self.planner)
+        norm_data = {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'calibration',
+            'interval_days': 365,
+            'labor_hours': '1.50',
+            'doc_id': self.method.pk,
+        }
+        norm_key = uuid4()
+        norm = self.post('maintenance-norms/', norm_data, norm_key)
+        norm_replay = self.post('maintenance-norms/', norm_data, norm_key)
+        self.assertEqual(norm_replay['id'], norm['id'])
+        self.assertEqual(norm['work_type'], 'calibration')
+
+        schedule_data = {
+            'period_start': period_start.isoformat(),
+            'period_end': period_end.isoformat(),
+            'version': 1,
+        }
+        schedule_key = uuid4()
+        schedule = self.post('pm-schedules/', schedule_data, schedule_key)
+        self.assertEqual(schedule['status'], 'draft')
+        self.assertEqual(schedule['compiled_by_id'], self.planner.pk)
+
+        item = self.post(f"pm-schedules/{schedule['id']}/items/", {
+            'equipment_id': self.equipment.pk,
+            'norm_id': norm['id'],
+            'planned_date': today.isoformat(),
+            'window_agreed': True,
+        })
+        self.assertEqual(item['status'], 'planned')
+        self.assertEqual(item['planned_labor_hours'], '1.50')
+
+        # A planner can prepare a schedule but cannot approve it.
+        self.post(f"pm-schedules/{schedule['id']}/approve/", {}, expected=403)
+        self.login_as(self.chief)
+        approval_key = uuid4()
+        approved = self.post(
+            f"pm-schedules/{schedule['id']}/approve/", {}, approval_key, expected=200,
+        )
+        self.assertEqual(approved['status'], 'approved')
+        self.assertEqual(approved['approved_by_id'], self.chief.pk)
+        approval_replay = self.post(
+            f"pm-schedules/{schedule['id']}/approve/", {}, approval_key, expected=200,
+        )
+        self.assertEqual(approval_replay['id'], schedule['id'])
+
+        self.login_as(self.planner)
+        items = self.client.get(f"/api/v1/pm-schedules/{schedule['id']}/items/")
+        self.assertEqual(items.status_code, 200, items.data)
+        self.assertEqual(len(items.data), 1)
+
+        self.login_as(self.chief)
+        work = self.post('maintenance-works/', {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'calibration',
+            'executor_id': self.kipia.pk,
+            'schedule_item_id': item['id'],
+        })
+        self.login_as(self.kipia)
+        report = self.post(
+            f"maintenance-works/{work['id']}/calibration-reports/",
+            {
+                'report_no': 'P2-02-CAL-1',
+                'method_doc_id': self.method.pk,
+                'calibrated_on': today.isoformat(),
+                'result': 'pass',
+                'next_due_on': (today + timedelta(days=365)).isoformat(),
+            },
+        )
+        self.assertEqual(report['work_id'], work['id'])
+        completed = self.post(
+            f"maintenance-works/{work['id']}/complete/",
+            {
+                'started_at': f'{today.isoformat()}T08:00:00Z',
+                'finished_at': f'{today.isoformat()}T09:30:00Z',
+                'labor_hours_fact': '1.50',
+                'result_description': 'Плановая калибровка выполнена',
+                'act_no': 'P2-02-ACT-1',
+            },
+            expected=200,
+        )
+        self.assertEqual(completed['status'], 'completed')
+        self.login_as(self.chief)
+        accepted = self.post(
+            f"maintenance-works/{work['id']}/acceptance/",
+            {'decision': 'accept'}, expected=200,
+        )
+        self.assertEqual(accepted['status'], 'accepted')
+        from .models import PMScheduleItem
+        item_record = PMScheduleItem.objects.get(pk=item['id'])
+        self.assertEqual(item_record.status, 'done')
+
+    def test_planned_maintenance_validation_and_access(self):
+        user = get_user_model().objects.create_user(username='p2_schedule_visitor', password='test-password')
+        self.login_as(user)
+        response = self.client.get('/api/v1/pm-schedules/')
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post(
+            '/api/v1/maintenance-norms/', {}, format='json',
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+        self.assertEqual(response.status_code, 403)
+
+        self.login_as(self.planner)
+        self.post('maintenance-norms/', {
+            'equipment_id': self.equipment.pk,
+            'work_type': 'maintenance',
+        }, expected=400)
+        today = timezone.localdate()
+        schedule = self.post('pm-schedules/', {
+            'period_start': today.isoformat(),
+            'period_end': today.isoformat(),
+            'version': 1,
+        })
+        self.post(f"pm-schedules/{schedule['id']}/approve/", {}, expected=403)
+        self.login_as(self.chief)
+        self.post(f"pm-schedules/{schedule['id']}/approve/", {}, expected=400)
+
     def test_return_requires_reason_and_keeps_reason_in_audit_log(self):
         self.login_as(self.master)
         repair_request = self.post('repair-requests/', {
@@ -375,6 +505,17 @@ class MaintenanceApiTests(APITestCase):
 
         self.assertTrue(group.permissions.filter(pk=complete_permission.pk).exists())
         self.assertTrue(group.permissions.filter(pk=manual_permission.pk).exists())
+        planner_group = Group.objects.get(name='П2 · Планирование ТОиР')
+        self.assertTrue(planner_group.permissions.filter(
+            content_type__app_label='core', codename='view_equipment',
+        ).exists())
+        self.assertTrue(planner_group.permissions.filter(
+            content_type__app_label='maintenance', codename='add_pmschedule',
+        ).exists())
+        chief_group = Group.objects.get(name='П2 · Назначение и приёмка ТОиР')
+        self.assertTrue(chief_group.permissions.filter(
+            content_type__app_label='maintenance', codename='approve_pmschedule',
+        ).exists())
 
     def test_audit_failure_rolls_back_repair_request(self):
         self.login_as(self.master)
