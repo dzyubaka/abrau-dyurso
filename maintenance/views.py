@@ -33,6 +33,20 @@ def request_idempotency(request):
     return key, hashlib.sha256(body).hexdigest()
 
 
+def filter_by_equipment(queryset, params):
+    if 'equipment_id' not in params:
+        return queryset
+    try:
+        equipment_id = int(params['equipment_id'])
+        if not 1 <= equipment_id < 2**63:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise ValidationError({
+            'equipment_id': 'Укажите положительный целочисленный ID оборудования.',
+        })
+    return queryset.filter(equipment_id=equipment_id)
+
+
 class MaintenanceNormListCreate(generics.GenericAPIView):
     required_permissions = {
         'GET': 'maintenance.view_maintenancenorm',
@@ -42,8 +56,7 @@ class MaintenanceNormListCreate(generics.GenericAPIView):
 
     def get(self, request):
         queryset = models.MaintenanceNorm.objects.select_related('equipment', 'doc').order_by('id')
-        if 'equipment_id' in request.query_params:
-            queryset = queryset.filter(equipment_id=request.query_params['equipment_id'])
+        queryset = filter_by_equipment(queryset, request.query_params)
         return Response(serializers.MaintenanceNormSerializer(queryset, many=True).data)
 
     def post(self, request):
@@ -220,17 +233,7 @@ class DowntimeListCreate(generics.GenericAPIView):
 
     def get(self, request):
         queryset = models.Downtime.objects.select_related('equipment').order_by('-started_at', '-id')
-        if 'equipment_id' in request.query_params:
-            raw_equipment_id = request.query_params['equipment_id']
-            try:
-                equipment_id = int(raw_equipment_id)
-                if equipment_id < 1:
-                    raise ValueError
-            except (TypeError, ValueError):
-                raise ValidationError({
-                    'equipment_id': 'Укажите положительный целочисленный ID оборудования.',
-                })
-            queryset = queryset.filter(equipment_id=equipment_id)
+        queryset = filter_by_equipment(queryset, request.query_params)
         return Response(serializers.DowntimeSerializer(queryset, many=True).data)
 
     def post(self, request):

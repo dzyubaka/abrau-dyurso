@@ -257,10 +257,14 @@ class StorageMeasurementSerializer(serializers.ModelSerializer):
 
 
 class StorageNonconformitySerializer(serializers.ModelSerializer):
+    batch_ids = serializers.SlugRelatedField(
+        source='nonconformitybatch_set', slug_field='batch_id', many=True, read_only=True,
+    )
+
     class Meta:
         model = Nonconformity
         fields = (
-            'id', 'nc_no', 'detected_at', 'detected_by_id', 'source', 'measurement_id',
+            'id', 'batch_ids', 'nc_no', 'detected_at', 'detected_by_id', 'source', 'measurement_id',
             'description', 'status',
         )
 

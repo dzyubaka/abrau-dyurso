@@ -51,7 +51,7 @@ class MaintenanceApiTests(APITestCase):
         user = get_user_model().objects.create_user(username=username, password='test-password')
         user.groups.add(Group.objects.get(name=group_name))
         return Employee.objects.create(
-            personnel_no=f'TEST-{username}',
+            personnel_no=f'TEST-{user.pk}',
             full_name=username,
             position=position,
             department=department,
@@ -222,6 +222,44 @@ class MaintenanceApiTests(APITestCase):
         self.assertEqual(closed.data['duration_minutes'], 105)
         history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
         self.assertTrue(history.data['readiness']['is_ready'])
+
+    def test_equipment_filter_validates_id(self):
+        self.login_as(self.chief)
+        for path in ('maintenance-norms/', 'downtime/'):
+            for value in ('', 'abc', '0', str(2**63)):
+                with self.subTest(path=path, value=value):
+                    response = self.client.get('/api/v1/' + path, {'equipment_id': value})
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.data['code'], 'VALIDATION_ERROR')
+                    self.assertEqual(response.data['details'][0]['field'], 'equipment_id')
+
+        norm = MaintenanceNorm.objects.create(equipment=self.equipment, work_type='repair')
+        url = '/api/v1/maintenance-norms/'
+        self.assertEqual(self.client.get(url).data[0]['id'], norm.pk)
+        self.assertEqual(self.client.get(url, {'equipment_id': self.equipment.pk + 1}).data, [])
+
+    def test_non_measuring_equipment_cannot_be_scheduled_for_calibration(self):
+        self.login_as(self.planner)
+        data = {'equipment_id': self.equipment.pk, 'work_type': 'calibration'}
+        error = self.post('maintenance-norms/', {**data, 'interval_days': 30}, expected=409)
+        self.assertEqual(error['code'], 'INVALID_STATE')
+        self.assertFalse(MaintenanceNorm.objects.exists())
+
+        # Старая позиция графика не должна позволять назначить невыполнимую работу.
+        today = timezone.localdate()
+        norm = MaintenanceNorm.objects.create(equipment=self.equipment, work_type='calibration')
+        schedule = PMSchedule.objects.create(
+            period_start=today, period_end=today, version=1, status='approved',
+        )
+        item = PMScheduleItem.objects.create(
+            schedule=schedule, equipment=self.equipment, norm=norm, planned_date=today, status='planned',
+        )
+        self.login_as(self.chief)
+        error = self.post('maintenance-works/', {
+            **data, 'schedule_item_id': item.pk, 'executor_id': self.kipia.pk,
+        }, expected=409)
+        self.assertEqual(error['code'], 'INVALID_STATE')
+        self.assertFalse(MaintenanceWork.objects.filter(schedule_item=item).exists())
 
     def test_calibration_report_is_required_and_must_pass_before_acceptance(self):
         self.equipment.is_measuring = True

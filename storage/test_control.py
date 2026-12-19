@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
@@ -202,9 +203,9 @@ class StorageControlTests(APITestCase):
             'op_at': op_at or self.now(),
         }
 
-    def new_report(self, value='50'):
+    def new_report(self, value='50', *, sample=None):
         report = TestReport.objects.create(
-            report_no=f'TR-{uuid4().hex[:10]}', sample=self.sample,
+            report_no=f'TR-{uuid4().hex[:10]}', sample=sample or self.sample,
             tested_on=timezone.localdate(timezone=MOSCOW), tester=self.tech.employee,
             report_type='laboratory',
         )
@@ -336,6 +337,78 @@ class StorageControlTests(APITestCase):
         )
         self.assertEqual(error['code'], 'BATCH_UNFIT')
 
+    def test_shared_signal_requires_all_batches_before_closure(self):
+        other = Batch.objects.create(
+            batch_no='OIL-02', item=self.item, quantity=3, created_at=timezone.now(),
+            department=self.warehouse, status='in_storage', expiry_date=self.oil.expiry_date,
+        )
+        StockOperation.objects.create(
+            op_no='PLACE-02', op_type='placement', op_at=timezone.now(), batch=other,
+            quantity=3, to_location=self.loc_oil, employee=self.store.employee,
+        )
+        batch_ids = [self.oil.pk, other.pk]
+        measured_at = self.now()
+        # Обе партии проверили до того, как на склад внесли результат замера.
+        sample = Sample.objects.create(
+            sample_no='OIL-02', batch=other, control_point=self.storage_point,
+            sampled_at=timezone.now(), sampled_by=self.tech.employee,
+        )
+        self.new_report()
+        self.new_report(sample=sample)
+        self.login(self.otk)
+        self.post('batch-releases/', {'batch_id': self.oil.pk, 'decision': 'release'})
+        self.login(self.store)
+        path = f'storage-locations/{self.loc_oil.pk}/measurements/'
+        case = self.post(path, self.measurement_body(measured_at=measured_at))['nonconformity']
+        self.assertCountEqual(case['batch_ids'], batch_ids)
+        self.post(path, self.measurement_body(value='50'))
+
+        self.login(self.tech)
+        close = f"nonconformities/{case['id']}/close/"
+        note = {'done_note': 'Условия восстановлены, партии проверены'}
+        self.assertEqual(self.post(close, note, 409)['code'], 'RECHECK_REQUIRED')
+        first = self.new_report()
+        self.assertEqual(self.post(close, note, 409)['code'], 'RECHECK_REQUIRED')
+        audit = AuditLog.objects.filter(
+            object_type='nonconformity', object_id=case['id'], action='close',
+        )
+        self.assertFalse(audit.exists())
+        self.login(self.otk)
+        for batch_id in batch_ids:
+            signals = self.get('nonconformities/', batch_id=batch_id, status='open')
+            self.assertEqual(signals[0]['batch_id'], batch_id)
+            self.assertCountEqual(signals[0]['batch_ids'], batch_ids)
+            release = {'batch_id': batch_id, 'decision': 'release'}
+            self.assertEqual(self.post('batch-releases/', release, 409)['code'], 'NONCONFORMITY_OPEN')
+
+        self.login(self.tech)
+        second = self.new_report(sample=sample)
+        closed = self.post(close, note, 200)
+        self.assertEqual(closed['status'], 'closed')
+        self.assertIsNone(closed['batch_id'])
+        self.assertCountEqual(closed['batch_ids'], batch_ids)
+        changes = json.loads(audit.get().changes)
+        self.assertCountEqual(changes['batch_ids'], batch_ids)
+        self.assertCountEqual(changes['report_ids'], [first.pk, second.pk])
+        self.login(self.otk)
+        self.assertFalse(self.get(f'batches/{self.oil.pk}/release-decision/')['is_released'])
+        for batch_id in batch_ids:
+            self.post('batch-releases/', {'batch_id': batch_id, 'decision': 'release'})
+
+    def test_backdated_storage_hold_requires_new_report_even_without_signal(self):
+        self.login(self.tech)
+        earlier = (timezone.now() - timedelta(hours=1)).isoformat()
+        check = self.post(
+            f'batches/{self.oil.pk}/storage-checks/', self.check_body(checked_at=earlier),
+        )
+        self.assertIsNone(check['nonconformity'])
+        self.login(self.otk)
+        lift = {'batch_id': self.oil.pk, 'decision': 'lift_hold'}
+        error = self.post('batch-releases/', lift, expected=409)
+        self.assertEqual(error['code'], 'RECHECK_REQUIRED')
+        self.oil.refresh_from_db()
+        self.assertEqual(self.oil.status, 'on_hold')
+
     def test_full_hold_lift_release_and_issue_flow(self):
         self.login(self.store)
         measurement = self.post(
@@ -344,10 +417,17 @@ class StorageControlTests(APITestCase):
         )
         case_id = measurement['nonconformity']['id']
         self.login(self.tech)
+        self.new_report()
         check = self.post(
             f'batches/{self.oil.pk}/storage-checks/', self.check_body(decision='hold'),
         )
         self.assertIs(check['storage_check']['conditions_ok'], False)
+        # Протокол оформлен после сигнала, но ещё до складского удержания.
+        error = self.post(
+            f'nonconformities/{case_id}/close/',
+            {'done_note': 'Проверили масло'}, expected=409,
+        )
+        self.assertEqual(error['code'], 'RECHECK_REQUIRED')
 
         self.login(self.store)
         error = self.post(

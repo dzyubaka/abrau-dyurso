@@ -126,7 +126,9 @@ class NonconformityList(generics.ListCreateAPIView):
     def get_queryset(self):
         filters = serializers.NonconformityFilters(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
-        cases = releases.cases_for_batch(filters.validated_data['batch_id'])
+        cases = releases.cases_for_batch(filters.validated_data['batch_id']).prefetch_related(
+            'nonconformitybatch_set',
+        )
         status = filters.validated_data.get('status')
         if status in ('open', 'открыто'):
             return cases.exclude(status='closed')

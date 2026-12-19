@@ -80,6 +80,11 @@ def _number(prefix):
     return f'{prefix}-{uuid.uuid4().hex[:12].upper()}'
 
 
+def _check_calibration_equipment(equipment, work_type):
+    if work_type == 'calibration' and not equipment.is_measuring:
+        raise BusinessError('INVALID_STATE', 'Для выбранного оборудования калибровка не предусмотрена.')
+
+
 @transaction.atomic
 def create_maintenance_norm(
     *, employee, equipment, work_type, interval_days=None, labor_hours=None,
@@ -92,6 +97,7 @@ def create_maintenance_norm(
         return existing
 
     equipment = Equipment.objects.select_for_update().get(pk=equipment.pk)
+    _check_calibration_equipment(equipment, work_type)
     norm = MaintenanceNorm.objects.create(
         equipment=equipment,
         work_type=work_type,
@@ -252,7 +258,7 @@ def assign_work(
     if request is None and schedule_item is None:
         raise BusinessError('REFERENCE_REQUIRED', ERRORS['REFERENCE_REQUIRED'])
 
-    executor = Employee.objects.select_for_update().select_related('user').get(pk=executor.pk)
+    executor = Employee.objects.select_for_update(of=('self',)).select_related('user').get(pk=executor.pk)
     if not executor.is_active or executor.user_id is None or not executor.user.is_active:
         raise ValidationError({'executor_id': 'Исполнитель должен быть активным сотрудником с действующей учётной записью.'})
 
@@ -291,6 +297,7 @@ def assign_work(
         if MaintenanceWork.objects.filter(schedule_item=schedule_item).exists():
             raise BusinessError('INVALID_STATE', 'Для позиции графика уже назначена работа.')
 
+    _check_calibration_equipment(equipment, work_type)
     work = MaintenanceWork.objects.create(
         work_no=_number('MW'),
         equipment=equipment,
@@ -381,8 +388,7 @@ def add_calibration_report(
     if work.work_type != 'calibration' or work.status not in ('assigned', 'returned'):
         raise BusinessError('INVALID_STATE', ERRORS['INVALID_STATE'])
     _require_executor(work, employee)
-    if not work.equipment.is_measuring:
-        raise BusinessError('INVALID_STATE', 'Для выбранного оборудования калибровка не предусмотрена.')
+    _check_calibration_equipment(work.equipment, work.work_type)
     if next_due_on is not None and next_due_on < calibrated_on:
         raise ValidationError({'next_due_on': 'Следующая дата калибровки не может быть раньше даты проведения.'})
 

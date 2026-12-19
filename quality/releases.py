@@ -117,12 +117,31 @@ def _report_error(report, required, after):
     return None
 
 
-def _check_reports(batch):
+def _signal_times(batch):
+    cases = cases_for_batch(batch.pk)
+    latest = cases.first()
+    if not latest:
+        return []
+    # При вводе замера задним числом последним мог быть зарегистрирован другой сигнал.
+    registered_at = AuditLog.objects.filter(
+        object_type='nonconformity', action='signal', object_id__in=cases.values('pk'),
+    ).order_by('-logged_at').values_list('logged_at', flat=True).first()
+    return [latest.detected_at, registered_at] if registered_at else [latest.detected_at]
+
+
+def _check_reports(batch, signal_times):
     hold = BatchRelease.objects.filter(batch=batch, decision='hold').order_by('-decided_at').first()
-    case = cases_for_batch(batch.pk).first()
-    after = case.detected_at if case else None
-    if hold and (not after or hold.decided_at > after):
-        after = hold.decided_at
+    events = list(signal_times)
+    if hold:
+        events.append(hold.decided_at)
+    storage_hold = _storage_hold(batch)
+    if storage_hold:
+        events.append(storage_hold.checked_at)
+        # Время проверки задаёт клиент, а партия удерживается с момента записи решения.
+        event = _storage_hold_event(storage_hold)
+        if event:
+            events.append(event.logged_at)
+    after = max(events, default=None)
     required = _required_indicators(batch)
     if not required:
         return [], ['NORM_REQUIRED']
@@ -149,26 +168,33 @@ def close_case(*, case_id, employee, done_note):
     case = get_object_or_404(Nonconformity.objects.select_for_update(), pk=case_id)
     if case.status != 'signal':
         raise BusinessError('INVALID_STATUS_TRANSITION', 'Закрыть можно только сигнал.')
-    batches = list(Batch.objects.select_for_update().filter(nonconformitybatch__nonconformity=case)[:2])
-    if len(batches) != 1:
-        raise BusinessError('INVALID_STATUS_TRANSITION', 'Для закрытия нужна одна затронутая партия.')
-    batch = batches[0]
-    reports, reasons = _check_reports(batch)
-    _require_clear(reasons)
+    links = NonconformityBatch.objects.filter(nonconformity=case)
+    batches = list(Batch.objects.select_for_update().filter(
+        pk__in=links.values('batch_id'),
+    ).order_by('pk'))
+    if not batches:
+        raise BusinessError('INVALID_STATUS_TRANSITION', 'У случая нет затронутых партий.')
+    if len(batches) > 1 and case.source != 'storage':
+        raise BusinessError('INVALID_STATUS_TRANSITION', 'Общее закрытие доступно для складского сигнала.')
+    report_ids = []
+    for batch in batches:
+        reports, reasons = _check_reports(batch, _signal_times(batch))
+        _require_clear(reasons)
+        report_ids.extend(report['id'] for report in reports)
     case.status = 'closed'
     case.save(update_fields=['status'])
-    case.batch_id = batch.pk
+    case.batch_id = batches[0].pk if len(batches) == 1 else None
     AuditLog.objects.create(
         user_id=employee.user_id, logged_at=timezone.now(), object_type='nonconformity',
         object_id=case.pk, action='close', changes=json.dumps({
-            'batch_id': batch.pk, 'done_note': done_note,
-            'report_ids': [r['id'] for r in reports],
+            'batch_id': case.batch_id, 'batch_ids': [batch.pk for batch in batches],
+            'done_note': done_note, 'report_ids': report_ids,
         }, ensure_ascii=False),
     )
     return case
 
 
-def release_check(batch, previous):
+def release_check(batch, previous, *, signal_times=None):
     open_cases = list(cases_for_batch(batch.pk).exclude(status='closed').values('id', 'nc_no'))
     reasons = []
     if open_cases:
@@ -177,7 +203,9 @@ def release_check(batch, previous):
         reasons.append('INVALID_STATUS_TRANSITION')
     if batch.status == 'on_hold' or (previous and previous.decision == 'hold'):
         reasons.append('BATCH_ON_HOLD')
-    reports, errors = _check_reports(batch)
+    if signal_times is None:
+        signal_times = _signal_times(batch)
+    reports, errors = _check_reports(batch, signal_times)
     reasons.extend(errors)
     return {
         'batch': {'id': batch.pk, 'batch_no': batch.batch_no, 'status': batch.status},
@@ -188,12 +216,13 @@ def release_check(batch, previous):
 
 
 def release_status(batch, decision):
-    check = release_check(batch, decision)
+    signal_times = _signal_times(batch)
+    check = release_check(batch, decision, signal_times=signal_times)
     reasons = check['blocking_reasons']
     if (
         decision.decision != 'release'
         or any(r['signed_at'] and r['signed_at'] > decision.decided_at for r in check['test_reports'])
-        or cases_for_batch(batch.pk).filter(detected_at__gt=decision.decided_at).exists()
+        or any(moment > decision.decided_at for moment in signal_times)
     ):
         reasons.append('RELEASE_REQUIRED')
     return {'is_released': not reasons, 'blocking_reasons': reasons}
@@ -208,10 +237,14 @@ def _storage_hold(batch):
     return check
 
 
-def _storage_resume_status(check):
-    event = AuditLog.objects.filter(
+def _storage_hold_event(check):
+    return AuditLog.objects.filter(
         object_type='storage_check', object_id=check.pk, action='storage_control',
     ).first()
+
+
+def _storage_resume_status(check):
+    event = _storage_hold_event(check)
     try:
         status = json.loads(event.changes)['resume_status'] if event else None
     except (ValueError, KeyError, TypeError):

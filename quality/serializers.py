@@ -118,6 +118,9 @@ class NonconformityFilters(serializers.Serializer):
 
 class NonconformitySerializer(serializers.ModelSerializer):
     batch_id = serializers.IntegerField(min_value=1)
+    batch_ids = serializers.SlugRelatedField(
+        source='nonconformitybatch_set', slug_field='batch_id', many=True, read_only=True,
+    )
     test_report_id = serializers.PrimaryKeyRelatedField(
         source='test_report', queryset=models.TestReport.objects.filter(status='signed'),
         pk_field=serializers.IntegerField(min_value=1), required=False, allow_null=True,
@@ -130,7 +133,7 @@ class NonconformitySerializer(serializers.ModelSerializer):
     class Meta:
         model = models.Nonconformity
         fields = (
-            'id', 'batch_id', 'nc_no', 'detected_at', 'detected_by_id', 'source',
+            'id', 'batch_id', 'batch_ids', 'nc_no', 'detected_at', 'detected_by_id', 'source',
             'test_report_id', 'measurement_id', 'description', 'status',
         )
         read_only_fields = ('detected_at', 'detected_by_id', 'status')
