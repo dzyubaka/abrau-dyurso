@@ -33,7 +33,7 @@ ERRORS = {
 
 _IDEMPOTENT_OBJECT_TYPES = (
     'repair_request', 'maintenance_work', 'calibration_report', 'downtime',
-    'maintenance_norm', 'pm_schedule', 'pm_schedule_item',
+    'maintenance_norm', 'pm_schedule', 'pm_schedule_item', 'sanitation',
 )
 
 
@@ -569,6 +569,17 @@ def equipment_readiness(equipment):
     sanitation_required = SanitationPlan.objects.filter(
         Q(equipment=equipment) | Q(department_id=equipment.department_id),
     ).exists()
+    latest_sanitation = Sanitation.objects.filter(
+        Q(equipment=equipment)
+        | Q(equipment__isnull=True, department_id=equipment.department_id),
+    ).order_by('-performed_at', '-id').first()
+    sanitation_blocked = bool(
+        latest_sanitation
+        and (
+            latest_sanitation.ready_status == 'запрещено'
+            or latest_sanitation.check_result == 'неудовлетворительно'
+        )
+    )
     sanitation_pending = False
     if latest_accepted_repair is not None and sanitation_required:
         sanitation = Sanitation.objects.filter(
@@ -588,14 +599,14 @@ def equipment_readiness(equipment):
         )
 
     equipment_status_blocked = equipment.status not in ('in_operation', 'в работе')
-    sanitation_blocked = equipment.status in (
+    sanitation_blocked = sanitation_blocked or equipment.status in (
         'на санобработке', 'запрещено к использованию', 'выведено',
         'under_sanitation', 'prohibited', 'decommissioned',
     )
     return {
         'is_ready': not (
             open_request or active_work or open_downtime or calibration_due
-            or sanitation_pending or equipment_status_blocked
+            or sanitation_pending or sanitation_blocked or equipment_status_blocked
         ),
         'open_request': open_request,
         'active_work': active_work,

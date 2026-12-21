@@ -75,6 +75,7 @@ class MaintenanceApiTests(APITestCase):
     def test_repair_request_assignment_completion_acceptance_and_history(self):
         SanitationPlan.objects.create(
             equipment=self.equipment, method_doc=self.method, frequency='После ремонта',
+            approved_by=self.chief,
         )
         self.login_as(self.master)
         key = uuid4()
@@ -180,18 +181,102 @@ class MaintenanceApiTests(APITestCase):
         self.assertEqual(len(history.data['works']), 1)
 
         work_record = MaintenanceWork.objects.get(pk=work['id'])
-        Sanitation.objects.create(
-            equipment=self.equipment,
-            maintenance_work=work_record,
-            is_unscheduled=True,
-            performed_at=work_record.finished_at.replace(hour=11),
-            operator=self.master,
-            checked_by=self.chief,
-            check_result='удовлетворительно',
-            ready_status='допущено',
+        self.master.user.groups.add(Group.objects.get(name='П3 · Регистрация санобработки'))
+        self.chief.user.groups.add(Group.objects.get(name='П3 · Санитарный контроль'))
+        sanitation_data = {
+            'equipment_id': self.equipment.pk,
+            'maintenance_work_id': work_record.pk,
+            'performed_at': work_record.finished_at.isoformat(),
+            'detergent': 'Учебное средство',
+            'concentration': '2%',
+            'temperature': '45.00',
+            'duration_min': 20,
+        }
+        self.login_as(self.master)
+        plans = self.client.get(f'/api/v1/sanitation-plans/?equipment_id={self.equipment.pk}')
+        self.assertEqual(plans.status_code, 200, plans.data)
+        missing_key = self.client.post('/api/v1/sanitations/', sanitation_data, format='json')
+        self.assertEqual(missing_key.status_code, 400, missing_key.data)
+        sanitation_key = uuid4()
+        sanitation = self.post('sanitations/', sanitation_data, sanitation_key)
+        history = self.client.get(f'/api/v1/sanitations/?equipment_id={self.equipment.pk}')
+        self.assertEqual(history.status_code, 200, history.data)
+        self.assertEqual(len(history.data), 1)
+        replay = self.post('sanitations/', sanitation_data, sanitation_key)
+        self.assertEqual(replay['id'], sanitation['id'])
+        self.assertEqual(sanitation['operator_id'], self.master.pk)
+        self.assertEqual(sanitation['ready_status'], 'запрещено')
+        self.assertEqual(Sanitation.objects.count(), 1)
+
+        self.login_as(self.master)
+        denied_check = self.client.patch(
+            f"/api/v1/sanitations/{sanitation['id']}/check/",
+            {'check_result': 'неудовлетворительно'}, format='json',
         )
+        self.assertEqual(denied_check.status_code, 403)
+        self.login_as(self.chief)
+        failed_check = self.client.patch(
+            f"/api/v1/sanitations/{sanitation['id']}/check/",
+            {'check_result': 'неудовлетворительно'}, format='json',
+        )
+        self.assertEqual(failed_check.status_code, 200, failed_check.data)
+        history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
+        self.assertFalse(history.data['readiness']['is_ready'])
+        self.assertTrue(history.data['readiness']['sanitation_blocked'])
+
+        self.login_as(self.master)
+        recheck_data = {
+            **sanitation_data,
+            'performed_at': (work_record.finished_at + timedelta(hours=1)).isoformat(),
+            'previous_sanitation_id': sanitation['id'],
+        }
+        recheck = self.post('sanitations/', recheck_data)
+        self.assertEqual(Sanitation.objects.count(), 2)
+        self.login_as(self.chief)
+        checked = self.client.patch(
+            f"/api/v1/sanitations/{recheck['id']}/check/",
+            {'check_result': 'удовлетворительно'}, format='json',
+        )
+        self.assertEqual(checked.status_code, 200, checked.data)
+        self.assertEqual(checked.data['ready_status'], 'допущено')
         history = self.client.get(f'/api/v1/equipment/{self.equipment.pk}/maintenance-history/')
         self.assertTrue(history.data['readiness']['is_ready'])
+
+    def test_sanitation_failure_blocks_equipment_until_successful_recheck(self):
+        self.master.user.groups.add(Group.objects.get(name='П3 · Регистрация санобработки'))
+        self.chief.user.groups.add(Group.objects.get(name='П3 · Санитарный контроль'))
+        performed_at = timezone.now() - timedelta(hours=2)
+        self.login_as(self.master)
+        record = self.post('sanitations/', {
+            'equipment_id': self.equipment.pk,
+            'performed_at': performed_at.isoformat(),
+            'duration_min': 15,
+        })
+        self.login_as(self.chief)
+        failed = self.client.patch(
+            f"/api/v1/sanitations/{record['id']}/check/",
+            {'check_result': 'неудовлетворительно'}, format='json',
+        )
+        self.assertEqual(failed.status_code, 200, failed.data)
+        from .operations import equipment_readiness
+        readiness = equipment_readiness(self.equipment)
+        self.assertFalse(readiness['is_ready'])
+        self.assertTrue(readiness['sanitation_blocked'])
+
+        self.login_as(self.master)
+        recheck = self.post('sanitations/', {
+            'equipment_id': self.equipment.pk,
+            'performed_at': (performed_at + timedelta(hours=1)).isoformat(),
+            'duration_min': 15,
+            'previous_sanitation_id': record['id'],
+        })
+        self.login_as(self.chief)
+        passed = self.client.patch(
+            f"/api/v1/sanitations/{recheck['id']}/check/",
+            {'check_result': 'удовлетворительно'}, format='json',
+        )
+        self.assertEqual(passed.status_code, 200, passed.data)
+        self.assertTrue(equipment_readiness(self.equipment)['is_ready'])
 
     def test_downtime_is_open_until_closed_and_duration_is_calculated(self):
         self.login_as(self.master)

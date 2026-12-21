@@ -1,16 +1,16 @@
 import hashlib
 import json
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.serializers import UUIDField
 
-from core.models import Batch
+from core.models import Batch, Equipment
 
-from . import laboratory, models, releases, serializers
+from . import laboratory, models, releases, serializers, sanitation
 
 
 def current_employee(request):
@@ -187,3 +187,77 @@ class ReleaseDecision(generics.GenericAPIView):
         if not decision:
             raise NotFound()
         return Response({**self.get_serializer(decision).data, **releases.release_status(batch, decision)})
+
+
+class SanitationPlanList(generics.ListAPIView):
+    required_permissions = {'GET': 'quality.view_sanitationplan'}
+    serializer_class = serializers.SanitationPlanSerializer
+
+    def get_queryset(self):
+        filters = serializers.SanitationFilters(data=self.request.query_params)
+        filters.is_valid(raise_exception=True)
+        values = filters.validated_data
+        queryset = models.SanitationPlan.objects.select_related('equipment', 'department').order_by('id')
+        equipment_id = values.get('equipment_id')
+        department_id = values.get('department_id')
+        if equipment_id is not None:
+            equipment = get_object_or_404(Equipment, pk=equipment_id)
+            queryset = queryset.filter(
+                Q(equipment_id=equipment.pk) | Q(equipment__isnull=True, department_id=equipment.department_id),
+            )
+        elif department_id is not None:
+            queryset = queryset.filter(department_id=department_id)
+        return queryset
+
+
+class SanitationList(generics.GenericAPIView):
+    required_permissions = {'GET': 'quality.view_sanitation', 'POST': 'quality.add_sanitation'}
+    serializer_class = serializers.SanitationSerializer
+
+    def get(self, request):
+        filters = serializers.SanitationFilters(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        values = filters.validated_data
+        queryset = models.Sanitation.objects.select_related(
+            'plan', 'equipment', 'department', 'maintenance_work', 'operator', 'checked_by',
+        ).order_by('-performed_at', '-id')
+        equipment_id = values.pop('equipment_id', None)
+        department_id = values.pop('department_id', None)
+        if equipment_id is not None:
+            equipment = get_object_or_404(Equipment, pk=equipment_id)
+            queryset = queryset.filter(
+                Q(equipment_id=equipment.pk)
+                | Q(equipment__isnull=True, department_id=equipment.department_id),
+            )
+        elif department_id is not None:
+            queryset = queryset.filter(department_id=department_id)
+        return Response(serializers.SanitationSerializer(queryset.filter(**values), many=True).data)
+
+    def post(self, request):
+        employee = current_employee(request)
+        raw_key = request.headers.get('Idempotency-Key')
+        if not raw_key:
+            raise ValidationError({'Idempotency-Key': 'Заголовок Idempotency-Key обязателен.'})
+        key = UUIDField().run_validation(raw_key)
+        payload = {'method': request.method, 'path': request.path_info, 'body': request.data}
+        body = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode('utf-8')
+        fingerprint = hashlib.sha256(body).hexdigest()
+        serializer = self.get_serializer(data=request.data, context={
+            'employee': employee, 'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        record = serializer.save()
+        return Response(serializers.SanitationSerializer(record).data, status=201)
+
+
+class SanitationCheck(generics.GenericAPIView):
+    required_permissions = {'PATCH': 'quality.change_sanitation'}
+    serializer_class = serializers.SanitationCheckSerializer
+
+    def patch(self, request, pk):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record = sanitation.check_sanitation(
+            sanitation_id=pk, employee=current_employee(request), **serializer.validated_data,
+        )
+        return Response(serializers.SanitationSerializer(record).data)

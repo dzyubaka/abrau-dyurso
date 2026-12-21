@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from core.models import Batch
+from core.models import Batch, Department, Equipment
+from maintenance.models import MaintenanceWork
 
 from . import laboratory, models, releases
 
@@ -174,3 +175,69 @@ class BatchReleaseSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         return releases.decide(**validated_data)
+
+
+class SanitationPlanSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = models.SanitationPlan
+        fields = (
+            'id', 'equipment_id', 'department_id', 'method_doc_id', 'frequency',
+            'next_due_on', 'approved_by_id',
+        )
+
+
+class SanitationFilters(serializers.Serializer):
+    equipment_id = serializers.IntegerField(min_value=1, required=False)
+    department_id = serializers.IntegerField(min_value=1, required=False)
+    plan_id = serializers.IntegerField(min_value=1, required=False)
+    maintenance_work_id = serializers.IntegerField(min_value=1, required=False)
+
+
+class SanitationSerializer(serializers.ModelSerializer):
+    plan_id = serializers.PrimaryKeyRelatedField(
+        source='plan', queryset=models.SanitationPlan.objects.all(), required=False, allow_null=True,
+        pk_field=serializers.IntegerField(min_value=1),
+    )
+    equipment_id = serializers.PrimaryKeyRelatedField(
+        source='equipment', queryset=Equipment.objects.all(), required=False, allow_null=True,
+        pk_field=serializers.IntegerField(min_value=1),
+    )
+    department_id = serializers.PrimaryKeyRelatedField(
+        source='department', queryset=Department.objects.all(), required=False, allow_null=True,
+        pk_field=serializers.IntegerField(min_value=1),
+    )
+    maintenance_work_id = serializers.PrimaryKeyRelatedField(
+        source='maintenance_work', queryset=MaintenanceWork.objects.all(), required=False, allow_null=True,
+        pk_field=serializers.IntegerField(min_value=1),
+    )
+    previous_sanitation_id = serializers.PrimaryKeyRelatedField(
+        source='previous_sanitation', queryset=models.Sanitation.objects.all(),
+        pk_field=serializers.IntegerField(min_value=1), write_only=True, required=False,
+    )
+
+    class Meta:
+        model = models.Sanitation
+        fields = (
+            'id', 'plan_id', 'equipment_id', 'department_id', 'is_unscheduled',
+            'maintenance_work_id', 'previous_sanitation_id', 'performed_at', 'operator_id',
+            'detergent', 'concentration', 'temperature', 'duration_min', 'checked_by_id',
+            'check_result', 'ready_status',
+        )
+        read_only_fields = ('id', 'is_unscheduled', 'operator_id', 'checked_by_id', 'check_result', 'ready_status')
+
+    def validate_duration_min(self, value):
+        if value is not None and value <= 0:
+            raise serializers.ValidationError('Длительность должна быть положительной.')
+        return value
+
+    def create(self, validated_data):
+        from . import sanitation
+        context = self.context
+        return sanitation.register_sanitation(
+            employee=context['employee'], key=context['key'], fingerprint=context['fingerprint'],
+            **validated_data,
+        )
+
+
+class SanitationCheckSerializer(serializers.Serializer):
+    check_result = serializers.ChoiceField(choices=('удовлетворительно', 'неудовлетворительно'))

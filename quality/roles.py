@@ -17,6 +17,8 @@ ROLE_PERMISSIONS = {
         'view_testreport', 'view_nonconformity', 'view_batchrelease', 'add_batchrelease',
     ),
     'Просмотр решений ОТК': ('view_batchrelease',),
+    'П3 · Регистрация санобработки': ('view_sanitationplan', 'view_sanitation', 'add_sanitation'),
+    'П3 · Санитарный контроль': ('view_sanitationplan', 'view_sanitation', 'change_sanitation'),
 }
 
 
