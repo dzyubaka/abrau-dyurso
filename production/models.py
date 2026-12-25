@@ -116,6 +116,12 @@ class ProcessingCard(models.Model):
     class Meta:
         db_table = 'processing_card'
         verbose_name = 'Карточка переработки'
+        permissions = [
+            ('register_crushing', 'Регистрировать дробление'),
+            ('start_fermentation', 'Запускать брожение'),
+            ('register_fermentationmeasurement', 'Регистрировать замеры брожения'),
+            ('finish_fermentation', 'Завершать брожение'),
+        ]
         verbose_name_plural = 'Карточки переработки'
 
     def __str__(self):

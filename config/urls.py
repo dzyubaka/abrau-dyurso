@@ -23,5 +23,6 @@ urlpatterns = [
     path('api/v1/', include('core.urls')),
     path('api/v1/', include('quality.urls')),
     path('api/v1/', include('maintenance.urls')),
+    path('api/v1/', include('production.urls')),
     path('api/v1/', include('storage.urls')),
 ]
