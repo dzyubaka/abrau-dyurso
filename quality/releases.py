@@ -94,6 +94,11 @@ def _signed_reports(batch):
     return latest
 
 
+def signed_reports_for_batch(batch):
+    """Return the latest signed report for each control point of a batch."""
+    return list(_signed_reports(batch).values())
+
+
 def _report_error(report, required, after):
     if not report or not report.checked_by_id or not report.signed_at:
         return 'REPORT_REQUIRED'
@@ -194,12 +199,12 @@ def close_case(*, case_id, employee, done_note):
     return case
 
 
-def release_check(batch, previous, *, signal_times=None):
+def release_check(batch, previous, *, signal_times=None, allowed_statuses=None):
     open_cases = list(cases_for_batch(batch.pk).exclude(status='closed').values('id', 'nc_no'))
     reasons = []
     if open_cases:
         reasons.append('NONCONFORMITY_OPEN')
-    if batch.status not in ACTIVE_STATUSES:
+    if batch.status not in (allowed_statuses or ACTIVE_STATUSES):
         reasons.append('INVALID_STATUS_TRANSITION')
     if batch.status == 'on_hold' or (previous and previous.decision == 'hold'):
         reasons.append('BATCH_ON_HOLD')

@@ -10,7 +10,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from config.api_errors import BusinessError
-from core.models import AuditLog, Batch, BatchLink, Employee, Equipment, Item
+from core.models import AuditLog, Batch, BatchLink, BatchTransfer, Employee, Equipment, Item
 from maintenance.operations import equipment_readiness
 from quality import laboratory, releases
 from quality.models import IndicatorNorm, Measurement, Sanitation
@@ -27,7 +27,7 @@ ERRORS = {
     'MEASUREMENT_REQUIRED': 'Для завершения брожения нужен хотя бы один контрольный замер.',
 }
 
-_IDEMPOTENT_TYPES = ('processing_card', 'process_operation', 'measurement', 'material_usage')
+_IDEMPOTENT_TYPES = ('processing_card', 'process_operation', 'measurement', 'material_usage', 'batch_transfer')
 
 
 def _number(prefix):
@@ -456,3 +456,339 @@ def latest_sanitation(equipment):
     return Sanitation.objects.filter(
         Q(equipment=equipment) | Q(equipment__isnull=True, department_id=equipment.department_id),
     ).select_related('operator', 'checked_by').order_by('-performed_at', '-id').first()
+
+
+PRESSING_ERRORS = {
+    'PRESS_CRITERIA_REQUIRED': 'В технологической карте не указаны критерии разрешения прессования.',
+    'MEASUREMENTS_INCOMPLETE': 'Не выполнены все обязательные контрольные замеры брожения.',
+    'MEASUREMENT_FAILED': 'Последний контрольный замер содержит отрицательный результат.',
+    'POMACE_QUALITY_FAILED': 'Выжимка не прошла обязательный контроль качества.',
+    'TRANSFER_ALREADY_EXISTS': 'Для партии выжимки уже оформлен акт передачи.',
+    'TRANSFER_QUANTITY_MISMATCH': 'Передать можно только всю партию выжимки.',
+    'DEPARTMENT_MISMATCH': 'Подразделение отправителя должно совпадать с участком прессования.',
+    'RECIPIENT_MISMATCH': 'Подтвердить получение может сотрудник подразделения-получателя.',
+}
+
+
+def _pressing_measurement_reasons(card, mash_batch):
+    required = {(norm.control_point_id, norm.indicator_id) for norm in control_plan(card)}
+    if not required:
+        return ['NORM_REQUIRED']
+
+    measurements = {
+        measurement.pk: measurement
+        for measurement in Measurement.objects.filter(batch=mash_batch).order_by('-measured_at', '-id')
+    }
+    events = AuditLog.objects.filter(
+        object_type='measurement', action='ferm_measure',
+        object_id__in=measurements,
+    ).order_by('-logged_at', '-id')
+    latest = {}
+    for event in events:
+        try:
+            changes = json.loads(event.changes or '{}')
+        except (TypeError, ValueError):
+            continue
+        if changes.get('card_id') != card.pk:
+            continue
+        pair = (changes.get('control_point_id'), changes.get('indicator_id'))
+        if pair not in required or pair in latest:
+            continue
+        measurement = measurements.get(event.object_id)
+        if measurement is not None:
+            latest[pair] = measurement
+
+    reasons = []
+    if any(pair not in latest for pair in required):
+        reasons.append('MEASUREMENTS_INCOMPLETE')
+    elif any(latest[pair].is_compliant is not True for pair in required):
+        reasons.append('MEASUREMENT_FAILED')
+    return reasons
+
+
+def _pressing_readiness(card, mash_batch):
+    reasons = []
+    if not (card.tech_card.press_criteria or '').strip():
+        reasons.append('PRESS_CRITERIA_REQUIRED')
+    reasons.extend(_pressing_measurement_reasons(card, mash_batch))
+    quality_check = releases.release_check(
+        mash_batch, releases.latest_decision(mash_batch),
+        allowed_statuses=releases.ACTIVE_STATUSES | {'fermented'},
+    )
+    reasons.extend(reason for reason in quality_check['blocking_reasons'] if reason not in reasons)
+    return {
+        'batch': mash_batch,
+        'test_reports': quality_check['test_reports'],
+        'ready': not reasons,
+        'reasons': reasons,
+    }
+
+
+@transaction.atomic
+def authorize_pressing(*, card_id, employee, key, fingerprint):
+    existing = _existing(
+        employee, key, 'processing_card', 'press_authorization', fingerprint, ProcessingCard,
+    )
+    if existing is not None:
+        return existing
+
+    card = get_object_or_404(
+        ProcessingCard.objects.select_for_update().select_related('tech_card'), pk=card_id,
+    )
+    if card.technologist_id != employee.pk:
+        raise BusinessError('TECHNOLOGIST_MISMATCH', 'Разрешить прессование может только технолог карты.')
+    if card.status != 'fermented' or card.press_allowed_at is not None:
+        raise BusinessError('INVALID_STATE', 'Разрешение доступно только для завершённого брожения.')
+    mash_batch = Batch.objects.select_for_update().get(pk=fermentation_batch(card).pk)
+    readiness = _pressing_readiness(card, mash_batch)
+    if not readiness['ready']:
+        code = readiness['reasons'][0]
+        message = PRESSING_ERRORS.get(code, releases.ERRORS.get(code, 'Партия не готова к прессованию.'))
+        raise BusinessError(code, message)
+
+    now = timezone.now()
+    card.press_allowed_at = now
+    card.press_allowed_by = employee
+    card.status = 'press_allowed'
+    card.save(update_fields=('press_allowed_at', 'press_allowed_by', 'status'))
+    _audit(
+        employee, 'processing_card', card.pk, 'press_authorization',
+        key=key, fingerprint=fingerprint, status=card.status,
+        mash_batch_id=mash_batch.pk, press_criteria=card.tech_card.press_criteria,
+    )
+    return card
+
+
+@transaction.atomic
+def register_pressing(
+    *, card_id, employee, equipment, started_at, finished_at,
+    wine_item, wine_quantity, wine_equipment, pomace_item, pomace_quantity,
+    key, fingerprint,
+):
+    existing = _existing(
+        employee, key, 'process_operation', 'pressing', fingerprint, ProcessOperation,
+    )
+    if existing is not None:
+        return existing
+
+    card = get_object_or_404(
+        ProcessingCard.objects.select_for_update().select_related('tech_card'), pk=card_id,
+    )
+    _check_operator(card, employee)
+    if card.status != 'press_allowed' or card.press_allowed_at is None:
+        raise BusinessError('INVALID_STATE', 'Прессование доступно только после разрешения технолога.')
+
+    mash_batch = Batch.objects.select_for_update().get(pk=fermentation_batch(card).pk)
+    if mash_batch.status != 'fermented':
+        raise BusinessError('INVALID_STATE', 'Партия мезги не готова к прессованию.')
+    readiness = _pressing_readiness(card, mash_batch)
+    if not readiness['ready']:
+        code = readiness['reasons'][0]
+        message = PRESSING_ERRORS.get(code, releases.ERRORS.get(code, 'Партия не готова к прессованию.'))
+        raise BusinessError(code, message)
+
+    fermentation = get_object_or_404(card.operations.select_for_update(), operation_type='fermentation')
+    if fermentation.finished_at is None:
+        raise BusinessError('INVALID_STATE', 'Сначала завершите брожение.')
+    _check_time(started_at, not_before=fermentation.finished_at, finished_at=finished_at)
+
+    press = get_object_or_404(Equipment.objects.select_for_update(), pk=equipment.pk)
+    if press.equipment_type != 'press':
+        raise ValidationError({'equipment_id': 'Выберите оборудование типа press.'})
+    wine_tank = get_object_or_404(Equipment.objects.select_for_update(), pk=wine_equipment.pk)
+    if wine_tank.equipment_type != 'tank':
+        raise ValidationError({'wine_equipment_id': 'Выберите ёмкость типа tank.'})
+    _ready(press)
+    _ready(wine_tank)
+
+    wine_item = get_object_or_404(Item, pk=wine_item.pk, is_active=True)
+    pomace_item = get_object_or_404(Item, pk=pomace_item.pk, is_active=True)
+    if wine_item.pk == pomace_item.pk:
+        raise ValidationError({'pomace_item_id': 'Для виноматериала и выжимки выберите разные номенклатуры.'})
+    if wine_quantity <= 0:
+        raise ValidationError({'wine_quantity': 'Количество должно быть больше нуля.'})
+    if pomace_quantity <= 0:
+        raise ValidationError({'pomace_quantity': 'Количество должно быть больше нуля.'})
+
+    operation = ProcessOperation.objects.create(
+        card=card, operation_type='pressing', equipment=press,
+        started_at=started_at, finished_at=finished_at, operator=employee,
+        act_no=_number('PRESS'),
+    )
+    wine_batch = Batch.objects.create(
+        batch_no=_number('WINE'), item=wine_item, quantity=wine_quantity,
+        harvest_year=mash_batch.harvest_year, created_at=finished_at,
+        equipment=wine_tank, department=wine_tank.department, status='produced',
+    )
+    pomace_batch = Batch.objects.create(
+        batch_no=_number('POMACE'), item=pomace_item, quantity=pomace_quantity,
+        harvest_year=mash_batch.harvest_year, created_at=finished_at,
+        department=press.department, status='produced',
+    )
+    links = [
+        BatchLink.objects.create(
+            source_batch=mash_batch, result_batch=batch,
+            operation=operation, quantity=mash_batch.quantity,
+        )
+        for batch in (wine_batch, pomace_batch)
+    ]
+    mash_batch.status = 'processed'
+    mash_batch.save(update_fields=('status',))
+    card.status = 'pressed'
+    card.save(update_fields=('status',))
+    _audit(
+        employee, 'process_operation', operation.pk, 'pressing',
+        key=key, fingerprint=fingerprint, card_id=card.pk,
+        mash_batch_id=mash_batch.pk, wine_batch_id=wine_batch.pk,
+        pomace_batch_id=pomace_batch.pk, batch_link_ids=[link.pk for link in links],
+        press_id=press.pk, wine_equipment_id=wine_tank.pk,
+        wine_quantity=wine_quantity, pomace_quantity=pomace_quantity,
+    )
+    return operation
+
+
+def pomace_batch(card):
+    operation = get_object_or_404(card.operations, operation_type='pressing')
+    event = AuditLog.objects.filter(
+        object_type='process_operation', object_id=operation.pk, action='pressing',
+    ).order_by('-logged_at', '-id').first()
+    if event is None:
+        raise BusinessError('AUDIT_HISTORY_REQUIRED', 'Не удалось определить партию выжимки по журналу прессования.')
+    try:
+        batch_id = json.loads(event.changes or '{}')['pomace_batch_id']
+    except (KeyError, TypeError, ValueError):
+        raise BusinessError('AUDIT_HISTORY_REQUIRED', 'Не удалось определить партию выжимки по журналу прессования.')
+    return get_object_or_404(Batch.objects.select_related('item', 'department'), pk=batch_id)
+
+
+def pomace_quality(card):
+    batch = pomace_batch(card)
+    check = releases.release_check(
+        batch, releases.latest_decision(batch),
+        allowed_statuses=releases.ACTIVE_STATUSES | {'transfer_pending'},
+    )
+    reports = releases.signed_reports_for_batch(batch)
+    return {
+        'batch_id': batch.pk,
+        'test_reports': [
+            {'test_report': report, 'test_results': report.results.all()}
+            for report in reports
+        ],
+        'ready': check['can_release'],
+        'reasons': check['blocking_reasons'],
+    }
+
+
+def pressing_result(card):
+    operation = get_object_or_404(card.operations, operation_type='pressing')
+    links = list(
+        BatchLink.objects.filter(operation=operation).select_related(
+            'source_batch', 'result_batch',
+        ).order_by('id')
+    )
+    pomace = pomace_batch(card)
+    wine = next(link.result_batch for link in links if link.result_batch_id != pomace.pk)
+    return {
+        'process_operation': operation,
+        'wine_batch': wine,
+        'pomace_batch': pomace,
+        'batch_links': links,
+        'processing_card': card,
+    }
+
+
+@transaction.atomic
+def create_pomace_transfer(
+    *, card_id, employee, batch, quantity, from_department, to_department,
+    transferred_at, key, fingerprint,
+):
+    existing = _existing(
+        employee, key, 'batch_transfer', 'create_pomace_transfer', fingerprint, BatchTransfer,
+    )
+    if existing is not None:
+        return existing
+
+    card = get_object_or_404(ProcessingCard.objects.select_for_update(), pk=card_id)
+    _check_operator(card, employee)
+    if card.status != 'pressed':
+        raise BusinessError('INVALID_STATE', 'Передача выжимки доступна после прессования.')
+    pomace = Batch.objects.select_for_update().get(pk=pomace_batch(card).pk)
+    if pomace.status != 'produced':
+        raise BusinessError('INVALID_STATE', 'Партия выжимки уже передана или недоступна.')
+    if BatchTransfer.objects.filter(batch=pomace).exists():
+        raise BusinessError('TRANSFER_ALREADY_EXISTS', PRESSING_ERRORS['TRANSFER_ALREADY_EXISTS'])
+    if batch.pk != pomace.pk:
+        raise ValidationError({'batch_id': 'Укажите партию выжимки этой карты переработки.'})
+    if quantity != pomace.quantity:
+        raise BusinessError('TRANSFER_QUANTITY_MISMATCH', PRESSING_ERRORS['TRANSFER_QUANTITY_MISMATCH'])
+    if from_department.pk != pomace.department_id:
+        raise BusinessError('DEPARTMENT_MISMATCH', PRESSING_ERRORS['DEPARTMENT_MISMATCH'])
+    if to_department.pk == from_department.pk:
+        raise ValidationError({'to_department_id': 'Подразделение-получатель должно отличаться от отправителя.'})
+    pressing = get_object_or_404(card.operations, operation_type='pressing')
+    _check_time(transferred_at, not_before=pressing.finished_at)
+
+    quality = pomace_quality(card)
+    if not quality['ready']:
+        raise BusinessError(
+            'POMACE_QUALITY_FAILED',
+            f"{PRESSING_ERRORS['POMACE_QUALITY_FAILED']} Причины: {', '.join(quality['reasons'])}.",
+        )
+
+    transfer = BatchTransfer.objects.create(
+        act_no=_number('POM'), batch=pomace, quantity=quantity,
+        from_department=from_department, to_department=to_department,
+        transferred_at=transferred_at, transferred_by=employee,
+    )
+    pomace.status = 'transfer_pending'
+    pomace.save(update_fields=('status',))
+    card.status = 'transfer_pending'
+    card.save(update_fields=('status',))
+    _audit(
+        employee, 'batch_transfer', transfer.pk, 'create_pomace_transfer',
+        key=key, fingerprint=fingerprint, card_id=card.pk, batch_id=pomace.pk,
+        from_department_id=from_department.pk, to_department_id=to_department.pk,
+    )
+    return transfer
+
+
+@transaction.atomic
+def confirm_pomace_transfer(
+    *, card_id, transfer_id, employee, received_at, key, fingerprint,
+):
+    existing = _existing(
+        employee, key, 'batch_transfer', 'confirm_pomace_transfer', fingerprint, BatchTransfer,
+    )
+    if existing is not None:
+        return existing
+
+    card = get_object_or_404(ProcessingCard.objects.select_for_update(), pk=card_id)
+    transfer = get_object_or_404(
+        BatchTransfer.objects.select_for_update().select_related('batch', 'to_department'),
+        pk=transfer_id,
+        batch__incoming_links__operation__card=card,
+        batch__incoming_links__operation__operation_type='pressing',
+    )
+    if card.status != 'transfer_pending' or transfer.received_at is not None:
+        raise BusinessError('INVALID_STATE', 'Акт уже подтверждён или недоступен.')
+    batch = Batch.objects.select_for_update().get(pk=transfer.batch_id)
+    if batch.status != 'transfer_pending':
+        raise BusinessError('INVALID_STATE', 'Партия выжимки не ожидает подтверждения.')
+    if employee.department_id != transfer.to_department_id:
+        raise BusinessError('RECIPIENT_MISMATCH', PRESSING_ERRORS['RECIPIENT_MISMATCH'])
+    _check_time(received_at, not_before=transfer.transferred_at)
+
+    transfer.received_by = employee
+    transfer.received_at = received_at
+    transfer.save(update_fields=('received_by', 'received_at'))
+    batch.status = 'transferred'
+    batch.save(update_fields=('status',))
+    transfer.batch = batch
+    card.status = 'transferred'
+    card.save(update_fields=('status',))
+    _audit(
+        employee, 'batch_transfer', transfer.pk, 'confirm_pomace_transfer',
+        key=key, fingerprint=fingerprint, card_id=card.pk, batch_id=batch.pk,
+        received_at=received_at, status=card.status,
+    )
+    return transfer

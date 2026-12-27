@@ -1,9 +1,9 @@
 from rest_framework import serializers
 
-from core.models import Batch, Employee, Equipment, Item
+from core.models import Batch, BatchLink, Department, Employee, Equipment, Item
 from core.serializers import (
     BatchSerializer, EmployeeSerializer, EquipmentSerializer, ItemSerializer,
-    NormativeDocumentSerializer,
+    BatchTransferSerializer, NormativeDocumentSerializer,
 )
 from quality import models as quality_models, serializers as quality_serializers
 
@@ -168,3 +168,117 @@ class ControlPlanEntrySerializer(serializers.Serializer):
     control_point = quality_serializers.ControlPointSerializer()
     indicator = quality_serializers.IndicatorSerializer()
     indicator_norm = quality_serializers.IndicatorNormSerializer()
+
+
+class PressContextTestReportHeaderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = quality_models.TestReport
+        fields = ('id', 'report_no', 'sample_id', 'report_type', 'tested_on', 'tester_id', 'conclusion')
+
+
+class PressContextTestResultSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = quality_models.TestResult
+        fields = ('report_id', 'indicator_id', 'value_num', 'min_value', 'max_value', 'is_compliant')
+
+
+class PressContextTestReportSerializer(serializers.Serializer):
+    test_report = PressContextTestReportHeaderSerializer()
+    test_results = PressContextTestResultSerializer(many=True)
+
+
+class PressContextSerializer(serializers.Serializer):
+    processing_card = ProcessingCardSerializer()
+    batch = BatchSerializer()
+    measurements = quality_serializers.MeasurementSerializer(many=True)
+    test_reports = PressContextTestReportSerializer(many=True)
+
+
+class PressingCreateSerializer(serializers.Serializer):
+    equipment_id = related_id('equipment', Equipment.objects.all())
+    started_at = serializers.DateTimeField()
+    finished_at = serializers.DateTimeField()
+    wine_item_id = related_id('wine_item', Item.objects.filter(is_active=True))
+    wine_quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0)
+    wine_equipment_id = related_id('wine_equipment', Equipment.objects.all())
+    pomace_item_id = related_id('pomace_item', Item.objects.filter(is_active=True))
+    pomace_quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0)
+
+    def validate_wine_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Количество должно быть больше нуля.')
+        return value
+
+    def validate_pomace_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Количество должно быть больше нуля.')
+        return value
+
+    def create(self, validated_data):
+        return operations.register_pressing(
+            card_id=self.context['card_id'], employee=self.context['employee'],
+            key=self.context['key'], fingerprint=self.context['fingerprint'], **validated_data,
+        )
+
+
+class PomaceTransferCreateSerializer(serializers.Serializer):
+    batch_id = related_id('batch', Batch.objects.all())
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=0)
+    from_department_id = related_id('from_department', Department.objects.all())
+    to_department_id = related_id('to_department', Department.objects.all())
+    transferred_at = serializers.DateTimeField()
+
+    def validate_quantity(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('Количество должно быть больше нуля.')
+        return value
+
+    def create(self, validated_data):
+        return operations.create_pomace_transfer(
+            card_id=self.context['card_id'], employee=self.context['employee'],
+            key=self.context['key'], fingerprint=self.context['fingerprint'], **validated_data,
+        )
+
+
+class PomaceTransferConfirmSerializer(serializers.Serializer):
+    received_at = serializers.DateTimeField()
+
+    def create(self, validated_data):
+        return operations.confirm_pomace_transfer(
+            card_id=self.context['card_id'], transfer_id=self.context['transfer_id'],
+            employee=self.context['employee'], key=self.context['key'],
+            fingerprint=self.context['fingerprint'], **validated_data,
+        )
+
+
+class BatchLinkSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BatchLink
+        fields = ('id', 'source_batch_id', 'result_batch_id', 'operation_id', 'quantity')
+
+
+class PressingResultSerializer(serializers.Serializer):
+    process_operation = ProcessOperationSerializer()
+    wine_batch = BatchSerializer()
+    pomace_batch = BatchSerializer()
+    batch_links = BatchLinkSerializer(many=True)
+    processing_card = ProcessingCardSerializer()
+
+
+class PomaceQualitySerializer(serializers.Serializer):
+    batch_id = serializers.IntegerField()
+    test_reports = PressContextTestReportSerializer(many=True)
+    ready = serializers.BooleanField()
+    reasons = serializers.ListField(child=serializers.CharField())
+
+
+class PomaceTransferResultSerializer(serializers.Serializer):
+    batch_transfer = BatchTransferSerializer()
+    batch = BatchSerializer()
+    processing_card = ProcessingCardSerializer()
+
+
+class PomaceTransferInboxSerializer(serializers.Serializer):
+    card_id = serializers.IntegerField()
+    batch_transfer = BatchTransferSerializer()
+    batch = BatchSerializer()

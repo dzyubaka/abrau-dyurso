@@ -121,6 +121,10 @@ class ProcessingCard(models.Model):
             ('start_fermentation', 'Запускать брожение'),
             ('register_fermentationmeasurement', 'Регистрировать замеры брожения'),
             ('finish_fermentation', 'Завершать брожение'),
+            ('authorize_pressing', 'Разрешать прессование'),
+            ('register_pressing', 'Регистрировать прессование'),
+            ('add_pomacetransfer', 'Оформлять передачу выжимки'),
+            ('confirm_pomacetransfer', 'Подтверждать получение выжимки'),
         ]
         verbose_name_plural = 'Карточки переработки'
 

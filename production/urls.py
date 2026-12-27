@@ -41,4 +41,33 @@ urlpatterns = [
         'processing-cards/<int:pk>/fermentation/finish/',
         views.FermentationFinish.as_view(), name='fermentation-finish',
     ),
+    path(
+        'processing-cards/<int:pk>/press-authorization/',
+        views.PressAuthorization.as_view(), name='press-authorization',
+    ),
+    path(
+        'processing-cards/<int:pk>/pressing/context/',
+        views.PressingContext.as_view(), name='pressing-context',
+    ),
+    path(
+        'processing-cards/<int:pk>/pressing/',
+        views.Pressing.as_view(), name='pressing',
+    ),
+    path(
+        'processing-cards/<int:pk>/pomace-quality/',
+        views.PomaceQuality.as_view(), name='pomace-quality',
+    ),
+    path(
+        'processing-cards/<int:pk>/pomace-transfers/',
+        views.PomaceTransferList.as_view(), name='pomace-transfer-list',
+    ),
+    path(
+        'processing-cards/<int:pk>/pomace-transfers/<int:transfer_id>/',
+        views.PomaceTransferDetail.as_view(), name='pomace-transfer-detail',
+    ),
+    path(
+        'processing-cards/<int:pk>/pomace-transfers/<int:transfer_id>/confirm/',
+        views.PomaceTransferConfirm.as_view(), name='pomace-transfer-confirm',
+    ),
+    path('pomace-transfers/', views.IncomingPomaceTransferList.as_view(), name='incoming-pomace-transfer-list'),
 ]

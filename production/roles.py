@@ -13,12 +13,14 @@ ROLE_PERMISSIONS = {
         'maintenance.view_maintenancework', 'quality.view_sanitation',
         'quality.view_indicator', 'quality.view_controlpoint', 'quality.view_indicatornorm',
         'quality.view_measurement', 'quality.view_sample', 'quality.view_testreport',
-        'quality.view_nonconformity',
+        'quality.view_nonconformity', 'authorize_pressing', 'core.view_batchtransfer',
     ),
     'П1 · Оператор': (
         'view_techcard', 'view_techcardmaterial', 'view_processingcard',
         'view_processoperation', 'view_materialusage', 'add_materialusage', 'register_crushing',
         'start_fermentation', 'register_fermentationmeasurement', 'finish_fermentation',
+        'register_pressing', 'add_pomacetransfer',
+        'core.view_batchtransfer',
         'core.view_batch', 'core.view_item', 'core.view_equipment', 'core.view_normativedocument',
         'maintenance.view_maintenancework', 'quality.view_sanitation',
         'quality.view_indicator', 'quality.view_controlpoint', 'quality.view_indicatornorm',
@@ -41,7 +43,10 @@ ROLE_PERMISSIONS = {
         'core.view_normativedocument', 'maintenance.view_maintenancework',
         'quality.view_sanitation', 'quality.view_indicator', 'quality.view_controlpoint',
         'quality.view_indicatornorm', 'quality.view_measurement', 'quality.view_sample',
-        'quality.view_testreport', 'quality.view_nonconformity',
+        'quality.view_testreport', 'quality.view_nonconformity', 'core.view_batchtransfer',
+    ),
+    'П1 · Получатель выжимки': (
+        'confirm_pomacetransfer', 'core.view_department', 'core.view_batch', 'core.view_batchtransfer',
     ),
 }
 

@@ -10,8 +10,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.serializers import UUIDField
 
-from core.models import Batch, BatchLink, Employee, Equipment
-from core.serializers import BatchSerializer, EmployeeSerializer, EquipmentSerializer
+from core.models import Batch, BatchLink, BatchTransfer, Employee, Equipment
+from core.serializers import BatchSerializer, BatchTransferSerializer, EmployeeSerializer, EquipmentSerializer
 from maintenance import operations as maintenance_operations
 from maintenance.models import MaintenanceWork
 from maintenance.serializers import MaintenanceWorkSerializer
@@ -393,3 +393,191 @@ class FermentationFinish(generics.GenericAPIView):
             'material_usage': serializers.MaterialUsageSerializer(usage, many=True).data,
             'processing_card': serializers.ProcessingCardSerializer(operation.card).data,
         })
+
+
+
+
+def _pressing_context_data(card):
+    mash_batch = operations.fermentation_batch(card)
+    measurements = quality_models.Measurement.objects.filter(
+        batch=mash_batch,
+    ).select_related('indicator', 'measured_by').order_by('measured_at', 'id')
+    reports = quality_models.TestReport.objects.filter(
+        sample__batch=mash_batch, status=quality_models.TestReport.Status.SIGNED,
+    ).select_related('sample', 'tester', 'checked_by').prefetch_related(
+        'results__indicator',
+    ).order_by('-tested_on', '-id')
+    test_reports = [
+        {'test_report': report, 'test_results': report.results.all()}
+        for report in reports
+    ]
+    return {
+        'processing_card': card,
+        'batch': mash_batch,
+        'measurements': measurements,
+        'test_reports': test_reports,
+    }
+
+
+class PressAuthorization(generics.GenericAPIView):
+    required_permissions = {'POST': 'production.authorize_pressing'}
+
+    def post(self, request, pk):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        card = operations.authorize_pressing(
+            card_id=pk, employee=employee, key=key, fingerprint=fingerprint,
+        )
+        return Response(serializers.PressContextSerializer(_pressing_context_data(card)).data)
+
+
+class PressingContext(generics.GenericAPIView):
+    required_permissions = {'GET': 'production.view_processingcard'}
+
+    def get(self, request, pk):
+        card = get_object_or_404(
+            models.ProcessingCard.objects.select_related('tech_card', 'operator', 'technologist'),
+            pk=pk,
+        )
+        return Response(serializers.PressContextSerializer(_pressing_context_data(card)).data)
+
+
+class Pressing(generics.GenericAPIView):
+    required_permissions = {
+        'GET': 'production.view_processingcard',
+        'POST': 'production.register_pressing',
+    }
+    serializer_class = serializers.PressingCreateSerializer
+
+    def get(self, request, pk):
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        if request.user.groups.filter(
+            name__in=('Получатель выжимки', 'П1 · Получатель выжимки'),
+        ).exists():
+            from rest_framework.exceptions import NotFound
+            raise NotFound()
+        return Response(serializers.PressingResultSerializer(operations.pressing_result(card)).data)
+
+    def post(self, request, pk):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'card_id': pk, 'employee': employee, 'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        operation = serializer.save()
+        return Response(serializers.PressingResultSerializer(
+            operations.pressing_result(operation.card),
+        ).data, status=201)
+
+
+class PomaceQuality(generics.GenericAPIView):
+    required_permissions = {'GET': 'production.view_processingcard'}
+
+    def get(self, request, pk):
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        result = operations.pomace_quality(card)
+        return Response(serializers.PomaceQualitySerializer(result).data)
+
+
+class PomaceTransferList(generics.GenericAPIView):
+    required_permissions = {
+        'GET': 'core.view_batchtransfer',
+        'POST': 'production.add_pomacetransfer',
+    }
+    serializer_class = serializers.PomaceTransferCreateSerializer
+
+    def get(self, request, pk):
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        transfers = BatchTransfer.objects.filter(
+            batch__incoming_links__operation__card=card,
+            batch__incoming_links__operation__operation_type='pressing',
+        )
+        if request.user.groups.filter(
+            name__in=('Получатель выжимки', 'П1 · Получатель выжимки'),
+        ).exists():
+            employee = current_employee(request)
+            transfers = transfers.filter(to_department_id=employee.department_id)
+        transfers = transfers.select_related('batch').distinct().order_by('transferred_at', 'id')
+        return Response(BatchTransferSerializer(transfers, many=True).data)
+
+    def post(self, request, pk):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'card_id': pk, 'employee': employee, 'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        transfer = serializer.save()
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        return Response(serializers.PomaceTransferResultSerializer({
+            'batch_transfer': transfer, 'batch': transfer.batch, 'processing_card': card,
+        }).data, status=201)
+
+
+class PomaceTransferDetail(generics.GenericAPIView):
+    required_permissions = {'GET': 'core.view_batchtransfer'}
+
+    def get(self, request, pk, transfer_id):
+        transfer = get_object_or_404(
+            BatchTransfer.objects.select_related('batch'),
+            pk=transfer_id,
+            batch__incoming_links__operation__card_id=pk,
+            batch__incoming_links__operation__operation_type='pressing',
+        )
+        if request.user.groups.filter(
+            name__in=('Получатель выжимки', 'П1 · Получатель выжимки'),
+        ).exists():
+            employee = current_employee(request)
+            if transfer.to_department_id != employee.department_id:
+                from rest_framework.exceptions import NotFound
+                raise NotFound()
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        return Response(serializers.PomaceTransferResultSerializer({
+            'batch_transfer': transfer, 'batch': transfer.batch, 'processing_card': card,
+        }).data)
+
+
+class PomaceTransferConfirm(generics.GenericAPIView):
+    required_permissions = {'POST': 'production.confirm_pomacetransfer'}
+    serializer_class = serializers.PomaceTransferConfirmSerializer
+
+    def post(self, request, pk, transfer_id):
+        employee = current_employee(request)
+        key, fingerprint = request_idempotency(request)
+        serializer = self.get_serializer(data=request.data, context={
+            'card_id': pk, 'transfer_id': transfer_id, 'employee': employee,
+            'key': key, 'fingerprint': fingerprint,
+        })
+        serializer.is_valid(raise_exception=True)
+        transfer = serializer.save()
+        card = get_object_or_404(models.ProcessingCard, pk=pk)
+        return Response(serializers.PomaceTransferResultSerializer({
+            'batch_transfer': transfer, 'batch': transfer.batch, 'processing_card': card,
+        }).data)
+
+
+class IncomingPomaceTransferList(generics.GenericAPIView):
+    required_permissions = {'GET': 'core.view_batchtransfer'}
+
+    def get(self, request):
+        employee = current_employee(request)
+        if employee.department_id is None:
+            return Response([])
+        transfers = BatchTransfer.objects.filter(
+            to_department_id=employee.department_id,
+            received_at__isnull=True,
+            batch__incoming_links__operation__operation_type='pressing',
+        ).select_related('batch').distinct().order_by('transferred_at', 'id')
+        data = []
+        for transfer in transfers:
+            link = transfer.batch.incoming_links.filter(
+                operation__operation_type='pressing',
+            ).select_related('operation').first()
+            if link:
+                data.append({
+                    'card_id': link.operation.card_id,
+                    'batch_transfer': transfer,
+                    'batch': transfer.batch,
+                })
+        return Response(serializers.PomaceTransferInboxSerializer(data, many=True).data)
